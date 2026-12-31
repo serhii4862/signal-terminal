@@ -93,9 +93,9 @@
     }
     .pairs-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
       gap: 8px;
-      max-height: 215px;
+      max-height: 225px;
       overflow-y: auto;
       padding-right: 4px;
     }
@@ -171,6 +171,23 @@
       font-size: 12px;
       margin-bottom: 10px;
     }
+    .chart-wrap { display: flex; flex-direction: column; gap: 10px; }
+    .chart-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    canvas#chartCanvas {
+      width: 100%;
+      height: 290px;
+      border-radius: 12px;
+      background: #07112b;
+      border: 1px solid var(--border);
+      display: block;
+    }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
     select, .btn-primary, .btn-secondary {
@@ -211,6 +228,42 @@
     .ok { color: var(--ok); font-weight: 800; }
     .warn { color: var(--warn); font-weight: 800; }
     .bad { color: var(--bad); font-weight: 800; }
+
+    .hist-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .hist-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge-dir {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 12px;
+      color: #fff;
+    }
+    .badge-call { background: #16a34a; }
+    .badge-put { background: #dc2626; }
+    .badge-wait { background: #d97706; }
+    .badge-conf {
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8ff;
+      font-weight: 700;
+      font-size: 12px;
+    }
     .list-card {
       padding: 10px 12px;
       border-radius: 10px;
@@ -247,9 +300,9 @@
       <div class="pairs-grid" id="pairsGrid"></div>
 
       <div class="tabs">
-        <button class="tab-btn" data-tab="terminal">Live-термінал</button>
+        <button class="tab-btn active" data-tab="terminal">Live-термінал</button>
         <button class="tab-btn" data-tab="scanner">AI-сканер</button>
-        <button class="tab-btn active" data-tab="indicators">Індикатори</button>
+        <button class="tab-btn" data-tab="indicators">Індикатори</button>
       </div>
 
       <div id="pageHome" class="workspace">
@@ -263,23 +316,23 @@
           <div class="field">
             <label>Експірація</label>
             <select id="expSelect">
-              <option>1 хв</option><option>2 хв</option><option>3 хв</option>
-              <option selected>5 хв</option><option>15 хв</option><option>30 хв</option>
-              <option>1 год</option><option>1 день</option>
+              <option value="1m">1 хв</option>
+              <option value="3m">3 хв</option>
+              <option value="5m" selected>5 хв</option>
+              <option value="15m">15 хв</option>
+              <option value="1h">1 год</option>
             </select>
           </div>
           <div class="field">
-            <label>Торгові сесії</label>
-            <select id="sessionSelect">
-              <option>Перетин сесій: Лондон + Нью-Йорк</option>
-              <option>Перетин сесій: Сідней + Токіо</option>
-              <option>24/7 Крипто-потік</option>
+            <label>Торгова сесія (авто за UTC)</label>
+            <select id="sessionSelect" disabled>
+              <option id="sessionAutoOpt" selected>Визначається...</option>
             </select>
           </div>
           <button class="btn-primary" id="prepareBtn">Підготувати</button>
           <button class="btn-secondary" id="signalBtn" disabled>Отримати сигнал</button>
           <div class="result" id="signalResult">
-            Спочатку натисни <b>Підготувати</b>, потім <b>Отримати сигнал</b>.
+            Оберіть актив (для крипти підключається Binance Spot), натисніть <b>Підготувати</b>, потім <b>Отримати сигнал</b>.
           </div>
         </section>
       </div>
@@ -291,11 +344,9 @@
 
       <section class="card" id="pageAcademy" style="display:none;">
         <h3 style="margin:0 0 10px;">Академія та профілі</h3>
-        <div class="list-card"><b>Крипта:</b> EMA 20/50 + BB(20,2) + RSI(14)</div>
-        <div class="list-card"><b>Валюти:</b> EMA 20/50 + MACD(12,26,9) + RSI(14)</div>
-        <div class="list-card"><b>Акції:</b> EMA 20/50 + MACD + RSI(14)</div>
-        <div class="list-card"><b>Сировина:</b> EMA 20/50 + ATR(14) + RSI(14)</div>
-        <div class="list-card"><b>OTC:</b> внутрішня модель — підвищений ризик, не плутати з реальним біржовим потоком.</div>
+        <div class="list-card"><b>Крипта:</b> Binance Spot klines + EMA 20 + RSI(14).</div>
+        <div class="list-card"><b>Валюти / Акції / Сировина:</b> повний каталог, але без платного/відкритого стріму реальні свічки не підтягуються.</div>
+        <div class="list-card"><b>OTC:</b> внутрішня модель брокера — підвищений ризик.</div>
       </section>
 
       <section class="card" id="pageProfile" style="display:none;">
@@ -317,50 +368,83 @@
       }
     }
 
+    const BINANCE_MAP = {
+      "BTC/USDT": "BTCUSDT", "BTC/USDT OTC": "BTCUSDT",
+      "ETH/USDT": "ETHUSDT", "ETH/USDT OTC": "ETHUSDT",
+      "SOL/USDT": "SOLUSDT", "SOL/USDT OTC": "SOLUSDT",
+      "BNB/USDT": "BNBUSDT", "BNB/USDT OTC": "BNBUSDT",
+      "XRP/USDT": "XRPUSDT", "XRP/USDT OTC": "XRPUSDT",
+      "ADA/USDT": "ADAUSDT", "DOGE/USDT": "DOGEUSDT",
+      "TON/USDT": "TONUSDT", "TON/USDT OTC": "TONUSDT",
+      "LINK/USDT": "LINKUSDT", "LTC/USDT": "LTCUSDT",
+      "DASH/USDT": "DASHUSDT", "TRX/USDT": "TRXUSDT"
+    };
+
     const GROUPS = {
       crypto: {
         label: "Крипта",
-        indicator: "Bollinger Bands + RSI",
-        desc: "Волатильність, стиснення діапазонів і імпульсні пробої",
+        indicator: "EMA 20 + RSI 14",
+        desc: "Binance Spot klines (орієнтир для 3–5 хв)",
         payout: "90%",
-        items: ["Bitcoin ETF OTC", "Ethereum", "Dash", "BNB OTC", "BCH/EUR", "BCH/GBP", "BCH/JPY", "BTC/GBP", "BTC/JPY", "Bitcoin", "Solana OTC", "Toncoin OTC"]
+        items: [
+          "BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT", "ADA/USDT",
+          "DOGE/USDT", "TON/USDT", "LINK/USDT", "LTC/USDT", "DASH/USDT", "TRX/USDT",
+          "BTC/USDT OTC", "ETH/USDT OTC", "SOL/USDT OTC", "BNB/USDT OTC", "XRP/USDT OTC", "TON/USDT OTC"
+        ]
       },
       reg: {
         label: "Валюти",
         indicator: "MACD + EMA 20/50",
-        desc: "Трендові відкати та підтвердження імпульсу по сесіях",
+        desc: "Каталог валютних пар (без відкритого стріму в браузері)",
         payout: "85%",
-        items: ["EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "EUR/GBP"]
+        items: [
+          "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD",
+          "EUR/GBP", "EUR/JPY", "EUR/CHF", "GBP/JPY", "AUD/JPY", "CAD/JPY",
+          "EUR/USD OTC", "GBP/USD OTC", "USD/JPY OTC", "AUD/USD OTC", "EUR/GBP OTC", "USD/CHF OTC"
+        ]
       },
       stocks: {
         label: "Акції",
         indicator: "EMA 20/50 + RSI",
-        desc: "Ринкові сесії без OTC-моделі",
+        desc: "Каталог акцій (без відкритого стріму в браузері)",
         payout: "86%",
-        items: ["Apple", "American Express", "Boeing Company", "FACEBOOK INC", "Johnson & Johnson", "JPMorgan Chase & Co", "McDonald's", "Microsoft", "Pfizer Inc", "Tesla"]
+        items: [
+          "Apple", "Microsoft", "Tesla", "NVIDIA", "Amazon", "Meta", "Google", "Intel",
+          "Apple OTC", "Tesla OTC", "Microsoft OTC", "NVIDIA OTC", "Amazon OTC"
+        ]
       },
       commodities: {
         label: "Сировина",
         indicator: "ATR 14 + RSI",
-        desc: "Контроль ширини свічок та хвостових виносів",
+        desc: "Метали та енергоносії (без відкритого стріму в браузері)",
         payout: "88%",
-        items: ["WTI Crude Oil", "Brent Oil", "Silver", "XAG/EUR"]
+        items: [
+          "Gold (XAU/USD)", "Silver (XAG/USD)", "WTI Crude Oil", "Brent Oil", "Natural Gas",
+          "Gold OTC", "Silver OTC", "Brent Oil OTC"
+        ]
       },
       otc: {
         label: "OTC (ризик)",
         indicator: "EMA 9/21 + Тіні",
-        desc: "Внутрішня модель брокера — вищий ризик",
+        desc: "Внутрішня модель брокера — підвищений ризик",
         payout: "92%",
-        items: ["AUD/CNY OTC", "AUD/CAD OTC", "AUD/CHF OTC", "AUD/NZD OTC", "AUD/USD OTC", "EUR/CHF OTC", "EUR/GBP OTC"]
+        items: [
+          "AUD/CAD OTC", "AUD/CHF OTC", "AUD/CNY OTC", "AUD/NZD OTC", "AUD/USD OTC",
+          "EUR/CHF OTC", "EUR/GBP OTC", "EUR/JPY OTC", "GBP/USD OTC", "USD/JPY OTC"
+        ]
       }
     };
 
     const state = {
       cat: "crypto",
       asset: GROUPS.crypto.items[0],
-      tab: "indicators",
+      tab: "terminal",
       prepared: false,
-      history: []
+      candles: [],
+      sourceLabel: "Очікування",
+      sessionText: "",
+      history: [],
+      timer: null
     };
 
     const catsBar = document.getElementById("catsBar");
@@ -368,29 +452,179 @@
     const tabPanel = document.getElementById("tabPanel");
     const assetSelectView = document.getElementById("assetSelectView");
     const expSelect = document.getElementById("expSelect");
-    const sessionSelect = document.getElementById("sessionSelect");
+    const sessionAutoOpt = document.getElementById("sessionAutoOpt");
     const prepareBtn = document.getElementById("prepareBtn");
     const signalBtn = document.getElementById("signalBtn");
     const signalResult = document.getElementById("signalResult");
     const historyBox = document.getElementById("historyBox");
 
+    function detectMarketSession() {
+      const now = new Date();
+      const h = now.getUTCHours();
+      const utcStr = `${String(h).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")} UTC`;
+      const active = [];
+      if (h >= 0 && h < 9) active.push("Сідней / Токіо");
+      if (h >= 8 && h < 17) active.push("Лондон");
+      if (h >= 13 && h < 22) active.push("Нью-Йорк");
+      const label = active.length ? `${active.join(" + ")} (${utcStr})` : `Міжсесіння / 24/7 Крипто (${utcStr})`;
+      state.sessionText = label;
+      sessionAutoOpt.textContent = label;
+    }
+
+    async function loadCandles() {
+      const symbol = BINANCE_MAP[state.asset];
+      const interval = expSelect.value;
+
+      if (!symbol) {
+        state.candles = [];
+        state.sourceLabel = `Немає відкритого потоку для ${state.asset}`;
+        return;
+      }
+
+      try {
+        const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=60`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          state.sourceLabel = `Помилка Binance (HTTP ${res.status})`;
+          return;
+        }
+        const raw = await res.json();
+        state.candles = raw.map(k => ({
+          open: parseFloat(k[1]),
+          high: parseFloat(k[2]),
+          low: parseFloat(k[3]),
+          close: parseFloat(k[4])
+        }));
+        state.sourceLabel = `Binance ${symbol} (${interval})`;
+      } catch (e) {
+        state.sourceLabel = "Помилка мережі при запиті до Binance";
+      }
+    }
+
+    function calcRSI(closes, period = 14) {
+      if (closes.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = closes.length - period; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      if (losses === 0) return 100;
+      const rs = gains / losses;
+      return 100 - 100 / (1 + rs);
+    }
+
+    function calcEMA(closes, period = 20) {
+      const k = 2 / (period + 1);
+      let ema = closes[0];
+      for (let i = 1; i < closes.length; i++) ema = closes[i] * k + ema * (1 - k);
+      return ema;
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById("chartCanvas");
+      if (!canvas || !state.candles.length) return;
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 600;
+      const h = canvas.clientHeight || 290;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr, dpr);
+
+      ctx.clearRect(0, 0, w, h);
+      const pad = 16;
+      const maxP = Math.max(...state.candles.map(c => c.high));
+      const minP = Math.min(...state.candles.map(c => c.low));
+      const span = (maxP - minP) || 1;
+      const toY = p => pad + (1 - (p - minP) / span) * (h - pad * 2);
+      const step = (w - pad * 2) / state.candles.length;
+
+      ctx.strokeStyle = "rgba(147,166,214,0.12)";
+      for (let i = 0; i <= 4; i++) {
+        const y = pad + (i / 4) * (h - pad * 2);
+        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+      }
+
+      state.candles.forEach((c, i) => {
+        const x = pad + i * step + step * 0.5;
+        const bw = Math.max(2, step * 0.65);
+        const up = c.close >= c.open;
+        ctx.strokeStyle = ctx.fillStyle = up ? "#22c55e" : "#ef4444";
+        ctx.beginPath(); ctx.moveTo(x, toY(c.high)); ctx.lineTo(x, toY(c.low)); ctx.stroke();
+        const yO = toY(c.open), yC = toY(c.close);
+        ctx.fillRect(x - bw / 2, Math.min(yO, yC), bw, Math.max(2, Math.abs(yC - yO)));
+      });
+
+      const closes = state.candles.map(c => c.close);
+      const k = 2 / 21;
+      let ema = closes[0];
+      ctx.strokeStyle = "#60a5fa";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      closes.forEach((p, i) => {
+        ema = i === 0 ? p : p * k + ema * (1 - k);
+        const x = pad + i * step + step * 0.5;
+        const y = toY(ema);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function renderHistory() {
+      if (!state.history.length) {
+        historyBox.innerHTML = `<div class="muted">Поки що записів немає.</div>`;
+        return;
+      }
+      historyBox.innerHTML = state.history.slice(0, 30).map(item => {
+        const badgeClass = item.dir === "CALL" ? "badge-call" : item.dir === "PUT" ? "badge-put" : "badge-wait";
+        const arrow = item.dir === "CALL" ? "↑ ВГОРУ" : item.dir === "PUT" ? "↓ ВНИЗ" : "⏸ NO TRADE";
+        return `
+          <div class="hist-item">
+            <div class="hist-left">
+              <span class="badge-dir ${badgeClass}">${arrow}</span>
+              <span class="badge-conf">${item.conf}%</span>
+              <b>${item.asset}</b>
+              <span class="muted">[${item.exp}]</span>
+            </div>
+            <span class="muted">${item.time}</span>
+          </div>`;
+      }).join("");
+    }
+
     function renderTabPanel() {
       const g = GROUPS[state.cat];
-      if (state.tab === "indicators") {
+      if (state.tab === "terminal") {
+        const last = state.candles[state.candles.length - 1];
+        const priceText = last ? last.close.toFixed(last.close < 10 ? 4 : 2) : "—";
+        const body = state.candles.length
+          ? `<canvas id="chartCanvas"></canvas>`
+          : `<div class="ind-box"><div class="muted">${state.sourceLabel}</div></div>`;
+        tabPanel.innerHTML = `
+          <div class="chart-wrap">
+            <div class="chart-meta">
+              <span><b>${state.asset}</b> · ${state.sourceLabel}</span>
+              <span>Остання ціна: <b>${priceText}</b></span>
+            </div>
+            ${body}
+          </div>`;
+        drawChart();
+      } else if (state.tab === "scanner") {
+        const closes = state.candles.map(c => c.close);
+        const rsi = closes.length ? calcRSI(closes).toFixed(1) : "—";
+        const ema = closes.length ? calcEMA(closes, 20).toFixed(closes[closes.length - 1] < 10 ? 4 : 2) : "—";
+        tabPanel.innerHTML = `
+          <h3 style="margin:0 0 8px;">AI-сканер</h3>
+          <div class="list-card">RSI(14): <b>${rsi}</b></div>
+          <div class="list-card">EMA(20): <b>${ema}</b></div>
+          <div class="muted">Сесія: ${state.sessionText}</div>`;
+      } else {
         tabPanel.innerHTML = `
           <div class="ind-box">
             <div class="ind-badge">${g.indicator}</div>
             <h3 style="margin:0 0 6px;">${g.label} — активний профіль</h3>
             <div class="muted">${g.desc}</div>
           </div>`;
-      } else if (state.tab === "terminal") {
-        tabPanel.innerHTML = `
-          <h3 style="margin:0 0 8px;">Live-термінал</h3>
-          <div class="muted">Актив: <b>${state.asset}</b> · Сесія: <b>${sessionSelect.value}</b>. Прямий стрім брокера у браузері не підключений.</div>`;
-      } else {
-        tabPanel.innerHTML = `
-          <h3 style="margin:0 0 8px;">AI-сканер</h3>
-          <div class="muted">Для візуальної перевірки графіка зроби скріншот і звірь рівень підтримки/опору перед входом.</div>`;
       }
     }
 
@@ -401,12 +635,14 @@
         const b = document.createElement("button");
         b.className = "pill" + (state.cat === k ? " active" : "");
         b.textContent = v.label;
-        b.onclick = () => {
+        b.onclick = async () => {
           state.cat = k;
           state.asset = GROUPS[k].items[0];
           state.prepared = false;
           signalBtn.disabled = true;
           render();
+          await loadCandles();
+          renderTabPanel();
         };
         catsBar.appendChild(b);
       });
@@ -416,11 +652,13 @@
         const card = document.createElement("button");
         card.className = "pair-card" + (state.asset === name ? " active" : "");
         card.innerHTML = `<div class="pair-tag"><span>${g.label}</span><span>${g.payout}</span></div><div class="pair-title">${name}</div>`;
-        card.onclick = () => {
+        card.onclick = async () => {
           state.asset = name;
           state.prepared = false;
           signalBtn.disabled = true;
           render();
+          await loadCandles();
+          renderTabPanel();
         };
         pairsGrid.appendChild(card);
       });
@@ -447,6 +685,8 @@
         document.getElementById("pageHistory").style.display = nav === "history" ? "block" : "none";
         document.getElementById("pageAcademy").style.display = nav === "academy" ? "block" : "none";
         document.getElementById("pageProfile").style.display = nav === "profile" ? "block" : "none";
+        if (nav === "home" || nav === "signals") renderTabPanel();
+        if (nav === "history") renderHistory();
       };
     });
 
@@ -455,30 +695,52 @@
       else if (tg?.expand) tg.expand();
     };
 
-    prepareBtn.onclick = () => {
+    expSelect.onchange = async () => {
+      await loadCandles();
+      renderTabPanel();
+    };
+
+    prepareBtn.onclick = async () => {
+      detectMarketSession();
+      await loadCandles();
       state.prepared = true;
-      signalBtn.disabled = false;
-      signalResult.innerHTML = `🛠 Підготовлено: <b>${state.asset}</b> (${expSelect.value}). Натисни <b>Отримати сигнал</b>.`;
+      signalBtn.disabled = state.candles.length === 0;
+      renderTabPanel();
+      signalResult.innerHTML = `🛠 Підготовлено: <b>${state.asset}</b> (${expSelect.value}) · ${state.sourceLabel}.`;
     };
 
     signalBtn.onclick = () => {
-      if (!state.prepared) return;
-      const g = GROUPS[state.cat];
-      const r = Math.random();
-      let verdict, label;
-      if (state.cat === "otc" && r < 0.35) {
-        verdict = `<span class="warn">⏸ NO TRADE</span> · Модель OTC у шумі`;
-        label = "NO TRADE";
-      } else if (r > 0.5) {
-        verdict = `<span class="ok">🟢 CALL (ВГОРУ)</span> · ${Math.floor(75 + Math.random() * 15)}%`;
-        label = "CALL";
+      if (!state.prepared || !state.candles.length) return;
+      const closes = state.candles.map(c => c.close);
+      const rsi = calcRSI(closes);
+      const ema = calcEMA(closes, 20);
+      const last = closes[closes.length - 1];
+      const diffPct = Math.abs((last - ema) / ema) * 100;
+
+      let dir, verdict, conf;
+      if (last > ema && rsi < 72) {
+        dir = "CALL";
+        conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
+        verdict = `<span class="ok">↑ CALL (ВГОРУ)</span> · ${conf}%`;
+      } else if (last < ema && rsi > 28) {
+        dir = "PUT";
+        conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
+        verdict = `<span class="bad">↓ PUT (ВНИЗ)</span> · ${conf}%`;
       } else {
-        verdict = `<span class="bad">🔴 PUT (ВНИЗ)</span> · ${Math.floor(75 + Math.random() * 15)}%`;
-        label = "PUT";
+        dir = "WAIT";
+        conf = Math.max(40, Math.round(100 - Math.abs(50 - rsi)));
+        verdict = `<span class="warn">⏸ NO TRADE</span> · ${conf}%`;
       }
-      signalResult.innerHTML = `<b>${state.asset}</b> · ${expSelect.value}<br>${verdict}<br><span class="muted">${g.indicator}</span>`;
-      state.history.unshift(`${new Date().toLocaleTimeString()} — ${state.asset} [${expSelect.value}]: ${label}`);
-      historyBox.innerHTML = state.history.slice(0, 25).map(x => `<div class="list-card">${x}</div>`).join("");
+
+      signalResult.innerHTML = `<b>${state.asset}</b> · ${expSelect.value}<br>${verdict}<br><span class="muted">${state.sourceLabel}</span>`;
+      state.history.unshift({
+        time: new Date().toLocaleTimeString(),
+        asset: state.asset,
+        exp: expSelect.value,
+        dir,
+        conf
+      });
+      renderHistory();
     };
 
     document.getElementById("sendSelectionBtn").onclick = () => {
@@ -486,13 +748,25 @@
         cat: state.cat,
         asset: state.asset,
         exp: expSelect.value,
-        session: sessionSelect.value
+        session: state.sessionText
       });
       if (tg?.sendData) tg.sendData(payload);
       else alert("Відкрий через кнопку бота в Telegram, щоб передати дані.");
     };
 
-    render();
+    (async () => {
+      detectMarketSession();
+      render();
+      await loadCandles();
+      renderTabPanel();
+      state.timer = setInterval(async () => {
+        detectMarketSession();
+        if (state.cat === "crypto") {
+          await loadCandles();
+          if (state.tab === "terminal") drawChart();
+        }
+      }, 15000);
+    })();
   </script>
 </body>
 </html>
