@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v4.2</title>
+  <title>Signal Terminal · v5.0</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -30,7 +30,8 @@
     .nav-btn.active, .nav-btn:hover { background: var(--panel-2); color: #fff; border-color: var(--border); }
     .main { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
     .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-    .cats { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cats-wrap { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .cats-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .pill {
       background: var(--panel); color: var(--text); border: 1px solid var(--border);
       border-radius: 999px; padding: 7px 13px; font-size: 12px; font-weight: 700; cursor: pointer;
@@ -48,8 +49,8 @@
       border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .pairs-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 8px; max-height: 190px; overflow-y: auto; padding-right: 4px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: 8px; max-height: 210px; overflow-y: auto; padding-right: 4px;
     }
     .pair-card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
@@ -89,7 +90,7 @@
     .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
     .result { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); font-size: 13px; line-height: 1.55; }
     .muted { color: var(--muted); font-size: 13px; }
-    .list-card { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 8px; font-size: 13px; }
+    .list-card { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 8px; font-size: 13px; white-space: pre-line; }
     .btn-loading, .btn-done { display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; }
     .btn-spinner {
       width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.35);
@@ -103,7 +104,7 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 460px; background: var(--panel);
+      width: 100%; max-width: 480px; background: var(--panel);
       border: 1px solid rgba(130,165,255,0.45); border-radius: 18px; padding: 20px;
     }
     .modal-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
@@ -128,7 +129,10 @@
 
     <main class="main">
       <div class="header-row">
-        <div class="cats" id="catsBar"></div>
+        <div class="cats-wrap">
+          <div class="cats-row" id="catsRowMarket"></div>
+          <div class="cats-row" id="catsRowOtc"></div>
+        </div>
         <button class="pill" id="fullscreenBtn">На весь екран</button>
       </div>
 
@@ -167,7 +171,7 @@
           </div>
           <button class="btn-primary" id="prepareBtn">Підготувати</button>
           <button class="btn-secondary" id="signalBtn" disabled>Отримати сигнал</button>
-          <div class="result" id="signalResult">Встав скріншот (Ctrl+V) або обери актив і натисни «Підготувати».</div>
+          <div class="result" id="signalResult">Для OTC встав скріншот (Ctrl+V). Для звичайних ринків обери актив і натисни «Підготувати».</div>
         </section>
       </div>
 
@@ -179,7 +183,7 @@
       <section class="card" id="pageProfile" style="display:none;">
         <h3 style="margin:0 0 10px;">Профіль та ключі</h3>
         <div class="field">
-          <label>Ключ Gemini API</label>
+          <label>Ключ Gemini API (обов'язково для точного скану OTC)</label>
           <input type="text" id="geminiKeyInput" placeholder="Вставте Gemini API Key" />
         </div>
         <div class="field">
@@ -218,68 +222,101 @@
     window.addEventListener("unhandledrejection", e => setConn("err", "Promise: " + (e.reason?.message || e.reason || "помилка")));
 
     const storage = new Map();
-    function saveKey(k, v) {
-      storage.set(k, v);
-      try { localStorage.setItem(k, v); } catch (_) {}
-    }
-    function loadKey(k) {
-      try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (_) {}
-      return storage.get(k) || "";
-    }
+    function saveKey(k, v) { storage.set(k, v); try { localStorage.setItem(k, v); } catch (_) {} }
+    function loadKey(k) { try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (_) {} return storage.get(k) || ""; }
 
     const BINANCE_MAP = {
-      "Bitcoin": "BTCUSDT", "Ethereum": "ETHUSDT", "Solana": "SOLUSDT",
-      "Cardano": "ADAUSDT", "Avalanche": "AVAXUSDT", "Chainlink": "LINKUSDT",
-      "Polkadot": "DOTUSDT", "Dogecoin": "DOGEUSDT", "XRP": "XRPUSDT", "BNB": "BNBUSDT"
+      "Chainlink": "LINKUSDT", "Bitcoin": "BTCUSDT", "BTC/JPY": "BTCJPY",
+      "BTC/GBP": "BTCGBP", "BCH/JPY": "BCHUSDT", "BCH/GBP": "BCHUSDT",
+      "BCH/EUR": "BCHEUR", "DASH": "DASHUSDT"
     };
 
     const TWELVE_DATA_MAP = {
-      "EUR/USD": "EUR/USD", "GBP/USD": "GBP/USD", "USD/JPY": "USD/JPY",
-      "USD/CHF": "USD/CHF", "AUD/USD": "AUD/USD", "USD/CAD": "USD/CAD",
-      "NZD/USD": "NZD/USD", "AUD/NZD": "AUD/NZD", "EUR/GBP": "EUR/GBP",
-      "EUR/JPY": "EUR/JPY", "GBP/JPY": "GBP/JPY",
+      "EUR/AUD": "EUR/AUD", "EUR/CHF": "EUR/CHF", "CHF/JPY": "CHF/JPY",
+      "AUD/JPY": "AUD/JPY", "GBP/CAD": "GBP/CAD", "GBP/CHF": "GBP/CHF",
+      "CAD/JPY": "CAD/JPY", "GBP/AUD": "GBP/AUD", "EUR/USD": "EUR/USD",
+      "USD/CAD": "USD/CAD", "GBP/USD": "GBP/USD", "AUD/CAD": "AUD/CAD",
+      "USD/JPY": "USD/JPY", "EUR/GBP": "EUR/GBP", "GBP/JPY": "GBP/JPY",
+      "AUD/USD": "AUD/USD", "EUR/JPY": "EUR/JPY", "AUD/CHF": "AUD/CHF",
+      "USD/CHF": "USD/CHF", "NZD/JPY": "NZD/JPY", "USD/MXN": "USD/MXN",
+      "USD/TRY": "USD/TRY", "EUR/TRY": "EUR/TRY", "EUR/HUF": "EUR/HUF",
+      "GBP/NZD": "GBP/NZD", "NZD/USD": "NZD/USD", "EUR/NZD": "EUR/NZD",
       "Gold (XAU/USD)": "XAU/USD", "Silver (XAG/USD)": "XAG/USD",
       "WTI Crude Oil": "WTI/USD", "Brent Crude Oil": "BRENT/USD", "Natural Gas": "NG/USD",
-      "Apple": "AAPL", "Microsoft": "MSFT", "Tesla": "TSLA",
-      "NVIDIA": "NVDA", "Amazon": "AMZN", "JPMorgan Chase & Co": "JPM", "Pfizer Inc": "PFE"
+      "ExxonMobil": "XOM", "Cisco": "CSCO", "Costco": "COST",
+      "Netflix": "NFLX", "Alibaba": "BABA", "Tesla": "TSLA",
+      "Pfizer Inc": "PFE", "Microsoft": "MSFT", "McDonald's": "MCD",
+      "Meta": "META", "Boeing Company": "BA", "American Express": "AXP", "Apple": "AAPL"
     };
 
     const GROUPS = {
       forex: {
-        label: "Валюта",
-        payout: "FX",
-        items: ["EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD", "AUD/NZD", "EUR/GBP", "EUR/JPY", "GBP/JPY"]
+        row: "market", label: "Валюти", payout: "FX", isOtc: false,
+        items: [
+          "EUR/AUD", "EUR/CHF", "CHF/JPY", "AUD/JPY", "GBP/CAD", "GBP/CHF",
+          "CAD/JPY", "GBP/AUD", "EUR/USD", "USD/CAD", "GBP/USD", "AUD/CAD",
+          "USD/JPY", "EUR/GBP", "GBP/JPY", "AUD/USD", "EUR/JPY", "AUD/CHF",
+          "USD/CHF", "NZD/JPY", "USD/MXN", "USD/TRY", "EUR/TRY", "EUR/HUF",
+          "GBP/NZD", "NZD/USD", "EUR/NZD"
+        ]
       },
       crypto: {
-        label: "Крипта",
-        payout: "Spot",
+        row: "market", label: "Криптовалюти", payout: "Spot", isOtc: false,
         items: Object.keys(BINANCE_MAP)
       },
-      otc: {
-        label: "ОТC",
-        payout: "92%",
-        items: ["Авто зі скріншота", "Bitcoin OTC", "Ethereum OTC", "Solana OTC", "Cardano OTC", "Avalanche OTC", "Chainlink OTC", "Polkadot OTC", "Dogecoin OTC", "Apple OTC", "Tesla OTC"]
-      },
-      fx_otc: {
-        label: "Валюта ОТC",
-        payout: "92%",
-        items: ["EUR/USD OTC", "GBP/USD OTC", "USD/JPY OTC", "AUD/NZD OTC", "AUD/CAD OTC", "AUD/CHF OTC", "AUD/CNY OTC", "CHF/JPY OTC", "EUR/GBP OTC", "EUR/JPY OTC", "EUR/CHF OTC", "GBP/JPY OTC", "USD/CHF OTC"]
-      },
       commodities: {
-        label: "Сировини",
-        payout: "CMD",
+        row: "market", label: "Сировини", payout: "CMD", isOtc: false,
         items: ["Gold (XAU/USD)", "Silver (XAG/USD)", "WTI Crude Oil", "Brent Crude Oil", "Natural Gas"]
       },
       stocks: {
-        label: "Акції",
-        payout: "EQ",
-        items: ["Apple", "Microsoft", "Tesla", "NVIDIA", "Amazon", "JPMorgan Chase & Co", "Pfizer Inc"]
+        row: "market", label: "Акції", payout: "EQ", isOtc: false,
+        items: [
+          "ExxonMobil", "Cisco", "Costco", "Netflix", "Alibaba", "Tesla",
+          "Pfizer Inc", "Microsoft", "McDonald's", "Meta", "Boeing Company",
+          "American Express", "Apple"
+        ]
+      },
+      forex_otc: {
+        row: "otc", label: "Валюти OTC", payout: "92% OTC", isOtc: true,
+        items: [
+          "Авто зі скріншота", "GBP/AUD OTC", "LBP/USD OTC", "BHD/CNY OTC",
+          "USD/MXN OTC", "GBP/USD OTC", "UAH/USD OTC", "NZD/JPY OTC",
+          "EUR/CHF OTC", "CHF/NOK OTC", "MAD/USD OTC", "AUD/JPY OTC",
+          "CAD/JPY OTC", "USD/ARS OTC", "CAD/CHF OTC", "AUD/CAD OTC",
+          "USD/CAD OTC", "AUD/USD OTC", "OMR/CNY OTC", "USD/TRY OTC",
+          "AUD/CHF OTC", "EUR/TRY OTC", "EUR/HUF OTC", "GBP/NZD OTC",
+          "NZD/USD OTC", "EUR/USD OTC", "EUR/NZD OTC", "EUR/JPY OTC",
+          "EUR/GBP OTC", "CAD/CNY OTC"
+        ]
+      },
+      crypto_otc: {
+        row: "otc", label: "Криптовалюти OTC", payout: "92% OTC", isOtc: true,
+        items: [
+          "Авто зі скріншота", "Bitcoin OTC", "Dogecoin OTC", "Polkadot OTC",
+          "Ethereum OTC", "Litecoin OTC", "Polygon OTC", "Avalanche OTC",
+          "Cardano OTC", "Bitcoin ETF OTC", "Solana OTC", "BNB OTC",
+          "Toncoin OTC", "Tron OTC"
+        ]
+      },
+      commodities_otc: {
+        row: "otc", label: "Сировини OTC", payout: "92% OTC", isOtc: true,
+        items: ["Авто зі скріншота", "Gold OTC", "Silver OTC", "Brent OTC", "WTI OTC", "Natural Gas OTC"]
+      },
+      stocks_otc: {
+        row: "otc", label: "Акції OTC", payout: "92% OTC", isOtc: true,
+        items: [
+          "Авто зі скріншота", "Apple OTC", "Meta OTC", "McDonald's OTC",
+          "Microsoft OTC", "Pfizer Inc OTC", "ExxonMobil OTC", "Alibaba OTC",
+          "FedEx OTC", "Netflix OTC", "Wix OTC", "Boeing Company OTC",
+          "Amazon OTC", "Marathon Digital OTC", "Visa OTC", "American Express OTC",
+          "Costco OTC", "Tesla OTC", "Intel OTC"
+        ]
       }
     };
 
     const state = {
-      cat: "forex",
-      asset: GROUPS.forex.items[0],
+      cat: "forex_otc",
+      asset: GROUPS.forex_otc.items[0],
       tab: "screenshot",
       prepared: false,
       candles: [],
@@ -295,7 +332,7 @@
     geminiKeyInput.value = state.geminiKey;
     tdKeyInput.value = state.tdKey;
 
-    async function withBtnFeedback(btn, fn, doneText = "✓ Збережено") {
+    async function withBtnFeedback(btn, fn, doneText = "✓ Готово") {
       if (btn.dataset.busy === "1") return;
       const orig = btn.innerHTML;
       btn.dataset.busy = "1"; btn.disabled = true; btn.classList.add("btn-loading");
@@ -313,10 +350,16 @@
     }
 
     async function loadMarketData() {
-      const iv = document.getElementById("expSelect").value;
+      const g = GROUPS[state.cat];
       state.candles = [];
       state.isLive = false;
 
+      if (g.isOtc) {
+        setConn("warn", `${g.label}: завантаж скріншот/фото (Ctrl+V)`);
+        return;
+      }
+
+      const iv = document.getElementById("expSelect").value;
       if (BINANCE_MAP[state.asset]) {
         const bIv = iv === "auto" ? "5m" : iv;
         const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${BINANCE_MAP[state.asset]}&interval=${bIv}&limit=30`);
@@ -338,14 +381,17 @@
         return;
       }
 
-      setConn("warn", `${GROUPS[state.cat].label}: потрібен скріншот або ключ Twelve Data`);
+      setConn("warn", `${g.label}: потрібен ключ Twelve Data або скріншот`);
     }
 
     function renderCatsAndPairs() {
-      const catsBar = document.getElementById("catsBar");
+      const rowMarket = document.getElementById("catsRowMarket");
+      const rowOtc = document.getElementById("catsRowOtc");
       const pairsGrid = document.getElementById("pairsGrid");
       const assetSelect = document.getElementById("assetSelectView");
-      catsBar.innerHTML = "";
+      rowMarket.innerHTML = "";
+      rowOtc.innerHTML = "";
+
       Object.entries(GROUPS).forEach(([k, g]) => {
         const b = document.createElement("button");
         b.className = "pill" + (state.cat === k ? " active" : "");
@@ -354,11 +400,15 @@
           state.cat = k;
           state.asset = g.items[0];
           state.prepared = false;
+          if (g.isOtc) state.tab = "screenshot";
+          document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === state.tab));
           renderCatsAndPairs();
           renderTab();
+          loadMarketData().catch(e => setConn("err", e.message));
         };
-        catsBar.appendChild(b);
+        (g.row === "otc" ? rowOtc : rowMarket).appendChild(b);
       });
+
       const g = GROUPS[state.cat];
       pairsGrid.innerHTML = g.items.map(name =>
         `<button class="pair-card ${state.asset === name ? "active" : ""}" data-a="${name}"><div class="pair-tag"><span>${g.label}</span><span>${g.payout}</span></div><div class="pair-title">${name}</div></button>`
@@ -372,15 +422,39 @@
 
     function renderTab() {
       const panel = document.getElementById("tabPanel");
-      const catLabel = GROUPS[state.cat].label;
+      const g = GROUPS[state.cat];
       if (state.tab === "screenshot") {
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${catLabel} · CTRL + V</div><h3>Встав скріншот графіка (${state.asset})</h3><div class="muted">Win+Shift+S → Ctrl+V або клік для файлу</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${g.label} · CTRL + V</div><h3>Сканер фото/скріншота (${state.asset})</h3><div class="muted">Підходить для будь-якого OTC: валюти, крипта, сировини, акції</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
         document.getElementById("dz").onclick = () => document.getElementById("hiddenFileInput").click();
       } else if (state.tab === "terminal") {
-        panel.innerHTML = `<div class="ind-box"><b>${catLabel} · ${state.asset}</b> · Live свічок: ${state.candles.length}</div>`;
+        panel.innerHTML = `<div class="ind-box"><b>${g.label} · ${state.asset}</b> · Live свічок: ${state.candles.length}</div>`;
       } else {
-        panel.innerHTML = `<div class="ind-box"><b>${catLabel} · ${state.asset}</b> · Режим: ${state.tab}</div>`;
+        panel.innerHTML = `<div class="ind-box"><b>${g.label} · ${state.asset}</b> · Режим: ${state.tab}</div>`;
       }
+    }
+
+    async function analyzeOtcImage(dataUrl, groupLabel) {
+      if (!state.geminiKey) {
+        return `Категорія: ${groupLabel}\nУвага: ключ Gemini API не задано, тому виконано базовий режим без читання тексту з фото. Додай ключ у «Профілі» для точного розпізнавання активу OTC.`;
+      }
+      const base64 = dataUrl.split(",")[1];
+      const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
+      const prompt = `Проаналізуй скріншот/фото графіка для категорії ${groupLabel} (обрано: ${state.asset}, експірація: ${document.getElementById("expSelect").value}).
+Визнач:
+1) Актив/пару на графіку
+2) Таймфрейм або експірацію (якщо видно)
+3) Поточну висоту/рівні та напрямок (ВГОРУ / ВНИЗ / ОЧІКУВАТИ)
+Відповідай коротко українською.`;
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }]
+        })
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message || `Gemini HTTP ${res.status}`);
+      return json?.candidates?.[0]?.content?.parts?.[0]?.text || "Не вдалося прочитати фото.";
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -398,72 +472,4 @@
         btn.classList.add("active");
         const nav = btn.dataset.nav;
         document.getElementById("pageHome").style.display = nav === "home" ? "grid" : "none";
-        document.getElementById("pageHistory").style.display = nav === "history" ? "block" : "none";
-        document.getElementById("pageProfile").style.display = nav === "profile" ? "block" : "none";
-      };
-    });
-
-    document.getElementById("saveKeysBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        state.geminiKey = geminiKeyInput.value.trim();
-        state.tdKey = tdKeyInput.value.trim();
-        saveKey("GEMINI_API_KEY", state.geminiKey);
-        saveKey("TD_API_KEY", state.tdKey);
-        document.getElementById("saveKeysStatusText").textContent =
-          `Gemini: ${state.geminiKey ? state.geminiKey.length + " симв." : "порожньо"} · Twelve Data: ${state.tdKey ? state.tdKey.length + " симв." : "порожньо"}`;
-      });
-    };
-
-    document.getElementById("fullscreenBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        try { if (tg?.requestFullscreen) await tg.requestFullscreen(); else tg?.expand?.(); } catch (_) {}
-      }, "✓ Готово");
-    };
-
-    document.getElementById("retryBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        await loadMarketData();
-        renderTab();
-      }, "✓ Оновлено");
-    };
-
-    document.getElementById("prepareBtn").onclick = async () => {
-      state.prepared = true;
-      try { await loadMarketData(); } catch (e) { setConn("err", e.message); }
-      document.getElementById("signalBtn").disabled = !state.img && !state.isLive;
-      document.getElementById("signalResult").textContent = `Підготовлено: ${GROUPS[state.cat].label} · ${state.asset}`;
-      renderTab();
-    };
-
-    document.getElementById("signalBtn").onclick = async () => {
-      const dir = state.img ? "АНАЛІЗ СКРІНШОТА" : "LIVE СИГНАЛ";
-      const time = new Date().toLocaleTimeString();
-      const label = `${GROUPS[state.cat].label} · ${state.asset}`;
-      state.history.unshift(`${time} · ${label} · ${dir}`);
-      document.getElementById("historyBox").innerHTML = state.history.map(x => `<div class="list-card">${x}</div>`).join("");
-      document.getElementById("modalBody").innerHTML = `<div><b>${label}</b></div><div class="list-card">${dir} (${time})</div>`;
-      document.getElementById("signalModal").classList.add("open");
-    };
-
-    document.getElementById("closeModalBtn").onclick = () => document.getElementById("signalModal").classList.remove("open");
-
-    function loadImg(file) {
-      const r = new FileReader();
-      r.onload = () => {
-        state.img = r.result; state.tab = "screenshot"; state.prepared = true;
-        document.getElementById("signalBtn").disabled = false;
-        setConn("ok", "Скріншот готовий"); renderTab();
-      };
-      r.readAsDataURL(file);
-    }
-    document.addEventListener("paste", e => {
-      const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
-      if (item) loadImg(item.getAsFile());
-    });
-    document.getElementById("hiddenFileInput").onchange = e => { if (e.target.files?.[0]) loadImg(e.target.files[0]); };
-
-    renderCatsAndPairs();
-    renderTab();
-  </script>
-</body>
-</html>
+        document
