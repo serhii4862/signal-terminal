@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v2</title>
+  <title>Signal Terminal · v3</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -328,7 +328,6 @@
       font-size: 13px;
     }
 
-    /* Спінер і статус на кнопках (крім Підготувати й Отримати сигнал) */
     .btn-loading, .btn-done {
       display: inline-flex !important;
       align-items: center;
@@ -448,7 +447,7 @@
 
         <section class="card">
           <div class="field">
-            <label>Актив</label>
+            <label>Актив (швидкий вибір)</label>
             <select id="assetSelectView"></select>
           </div>
           <div class="field">
@@ -499,7 +498,7 @@
           <input type="text" id="tdKeyInput" placeholder="Вставте API Key з twelvedata.com" />
         </div>
         <div class="field">
-          <label>URL бекенду Java Spring (опціонально, для зовнішнього сервера)</label>
+          <label>URL бекенду Java Spring (опціонально)</label>
           <input type="text" id="springUrlInput" placeholder="https://example.com/api/signal" />
         </div>
         <button class="btn-primary" id="saveKeysBtn">Зберегти ключі і оновити</button>
@@ -559,11 +558,13 @@
       "USD/CHF": "USD/CHF", "AUD/USD": "AUD/USD", "USD/CAD": "USD/CAD",
       "NZD/USD": "NZD/USD", "EUR/GBP": "EUR/GBP", "EUR/JPY": "EUR/JPY",
       "EUR/CHF": "EUR/CHF", "GBP/JPY": "GBP/JPY", "AUD/JPY": "AUD/JPY",
-      "CAD/JPY": "CAD/JPY",
+      "CAD/JPY": "CAD/JPY", "CHF/JPY": "CHF/JPY",
       "Apple": "AAPL", "Boeing Company": "BA", "Intel": "INTC",
       "Coinbase Global": "COIN", "Netflix": "NFLX", "AMD": "AMD",
       "VISA": "V", "Microsoft": "MSFT", "Johnson & Johnson": "JNJ",
-      "McDonald's": "MCD", "Tesla": "TSLA", "Pfizer": "PFE"
+      "McDonald's": "MCD", "Tesla": "TSLA", "Pfizer Inc": "PFE",
+      "JPMorgan Chase & Co": "JPM", "Alibaba": "BABA", "Citigroup Inc": "C",
+      "Cisco": "CSCO", "ExxonMobil": "XOM"
     };
 
     const GROUPS = {
@@ -574,9 +575,12 @@
         payout: "92%",
         items: [
           "EUR/USD OTC", "GBP/USD OTC", "USD/JPY OTC", "AUD/CAD OTC",
-          "AUD/CHF OTC", "EUR/GBP OTC", "EUR/JPY OTC", "EUR/CHF OTC",
-          "USD/CHF OTC", "Bitcoin OTC", "Ethereum OTC", "Solana OTC",
-          "Toncoin OTC", "Litecoin OTC", "Apple OTC", "Tesla OTC"
+          "AUD/CHF OTC", "AUD/NZD OTC", "AUD/CNY OTC", "CHF/JPY OTC",
+          "EUR/GBP OTC", "EUR/JPY OTC", "EUR/CHF OTC", "GBP/JPY OTC",
+          "USD/CHF OTC", "Bitcoin OTC", "Ethereum OTC", "Cardano OTC",
+          "Avalanche OTC", "Chainlink OTC", "Polkadot OTC", "Dogecoin OTC",
+          "Polygon OTC", "Solana OTC", "Toncoin OTC", "Litecoin OTC",
+          "Apple OTC", "Tesla OTC"
         ]
       },
       crypto: {
@@ -593,7 +597,7 @@
         payout: "FX",
         items: [
           "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD",
-          "EUR/GBP", "EUR/JPY", "EUR/CHF", "GBP/JPY", "AUD/JPY", "CAD/JPY"
+          "EUR/GBP", "EUR/JPY", "EUR/CHF", "GBP/JPY", "AUD/JPY", "CAD/JPY", "CHF/JPY"
         ]
       },
       stocks: {
@@ -603,7 +607,8 @@
         payout: "EQ",
         items: [
           "Apple", "Boeing Company", "Intel", "Coinbase Global", "Netflix", "AMD",
-          "VISA", "Microsoft", "Johnson & Johnson", "McDonald's", "Tesla", "Pfizer"
+          "VISA", "Microsoft", "Johnson & Johnson", "McDonald's", "Tesla", "Pfizer Inc",
+          "JPMorgan Chase & Co", "Alibaba", "Citigroup Inc", "Cisco", "ExxonMobil"
         ]
       }
     };
@@ -799,458 +804,3 @@
       if (closes.length <= period) return 50;
       let gains = 0, losses = 0;
       for (let i = closes.length - period; i < closes.length; i++) {
-        const diff = closes[i] - closes[i - 1];
-        if (diff >= 0) gains += diff; else losses -= diff;
-      }
-      if (losses === 0) return 100;
-      return 100 - 100 / (1 + gains / losses);
-    }
-    function calcBB(closes, period = 20) {
-      const slice = closes.slice(-period);
-      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
-      const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / slice.length;
-      const std = Math.sqrt(variance);
-      return { upper: mean + 2 * std, mid: mean, lower: mean - 2 * std };
-    }
-    function calcMACD(closes) {
-      const e12 = calcEMASeries(closes, 12);
-      const e26 = calcEMASeries(closes, 26);
-      const macdLine = e12.map((v, i) => v - e26[i]);
-      const sigLine = calcEMASeries(macdLine, 9);
-      const last = macdLine.length - 1;
-      return { hist: macdLine[last] - sigLine[last] };
-    }
-
-    function evaluateConfluence() {
-      const prof = getBestIndicatorsForAsset(state.cat, state.asset);
-      const closes = state.candles.map(c => c.close);
-      const last = closes[closes.length - 1];
-      let bull = 0, bear = 0;
-      const notes = [];
-
-      if (prof.list.includes("EMA20")) {
-        const e20 = calcEMA(closes, 20);
-        if (last > e20) { bull++; notes.push("Ціна > EMA20 (↑)"); } else { bear++; notes.push("Ціна < EMA20 (↓)"); }
-      }
-      if (prof.list.includes("EMA50")) {
-        const e50 = calcEMA(closes, 50);
-        if (last > e50) { bull++; notes.push("Ціна > EMA50 (↑)"); } else { bear++; notes.push("Ціна < EMA50 (↓)"); }
-      }
-      if (prof.list.includes("RSI")) {
-        const rsi = calcRSI(closes);
-        if (rsi < 35) { bull++; notes.push(`RSI ${rsi.toFixed(0)} (↑)`); }
-        else if (rsi > 65) { bear++; notes.push(`RSI ${rsi.toFixed(0)} (↓)`); }
-        else if (rsi >= 50) { bull += 0.5; notes.push(`RSI ${rsi.toFixed(0)} (↑)`); }
-        else { bear += 0.5; notes.push(`RSI ${rsi.toFixed(0)} (↓)`); }
-      }
-      if (prof.list.includes("BB")) {
-        const bb = calcBB(closes);
-        if (last <= bb.lower * 1.001) { bull++; notes.push("Нижня BB (↑)"); }
-        else if (last >= bb.upper * 0.999) { bear++; notes.push("Верхня BB (↓)"); }
-      }
-      if (prof.list.includes("MACD")) {
-        const m = calcMACD(closes);
-        if (m.hist > 0) { bull++; notes.push("MACD > 0 (↑)"); } else { bear++; notes.push("MACD < 0 (↓)"); }
-      }
-
-      const total = bull + bear || 1;
-      let dir = "WAIT", badgeClass = "badge-wait", arrow = "⏸ БЕЗ ВХОДУ";
-      let conf = Math.round((Math.max(bull, bear) / total) * 100);
-      if (bull > bear && conf >= 62) { dir = "CALL"; badgeClass = "badge-call"; arrow = "↑ ВГОРУ"; conf = Math.min(94, Math.max(66, conf)); }
-      else if (bear > bull && conf >= 62) { dir = "PUT"; badgeClass = "badge-put"; arrow = "↓ ВНИЗ"; conf = Math.min(94, Math.max(66, conf)); }
-      else { conf = Math.min(59, conf); }
-      return { dir, badgeClass, arrow, conf, profile: prof.label, notes };
-    }
-
-    function analyzeImagePixels(dataUrl) {
-      return new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement("canvas");
-          c.width = 240; c.height = 140;
-          const ctx = c.getContext("2d");
-          ctx.drawImage(img, 0, 0, c.width, c.height);
-          const data = ctx.getImageData(Math.floor(c.width * 0.55), 10, Math.floor(c.width * 0.35), c.height - 20).data;
-          let gCount = 0, rCount = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i], g = data[i + 1], b = data[i + 2];
-            if (g > r + 25 && g > b + 15 && g > 70) gCount++;
-            else if (r > g + 25 && r > b + 15 && r > 70) rCount++;
-          }
-          const sum = gCount + rCount || 1;
-          const gPct = Math.round((gCount / sum) * 100);
-          const rPct = 100 - gPct;
-          let dir = "WAIT", badgeClass = "badge-wait", arrow = "⏸ БЕЗ ВХОДУ", conf = Math.max(gPct, rPct);
-          if (gCount + rCount < 30) {
-            resolve({ dir: "WAIT", badgeClass: "badge-wait", arrow: "⏸ НЕРОЗБІРЛИВО", conf: 50, text: "На скріншоті мало зелених/червоних свічок." });
-            return;
-          }
-          if (gPct >= 58) { dir = "CALL"; badgeClass = "badge-call"; arrow = "↑ ВГОРУ"; }
-          else if (rPct >= 58) { dir = "PUT"; badgeClass = "badge-put"; arrow = "↓ ВНИЗ"; }
-          resolve({
-            dir, badgeClass, arrow, conf: Math.min(88, Math.max(52, conf)),
-            text: `Локальний скан останніх свічок: зелені ${gPct}% / червоні ${rPct}%. (Для читання цифр ціни додай ключ Gemini API у «Профілі»).`
-          });
-        };
-        img.src = dataUrl;
-      });
-    }
-
-    async function analyzeWithGeminiVision(dataUrl) {
-      const base64 = dataUrl.split(",")[1];
-      const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
-      const prompt = `Ти технічний аналітик. Проаналізуй скріншот графіка ${state.asset} на експірацію ${expSelect.value}. 1) Вкажи поточну ціну справа, якщо її видно. 2) Опиши напрямок тренду та останні свічки. 3) В кінці чітко напиши одне слово: ВГОРУ, ВНИЗ або ОЧІКУВАТИ. Відповідай українською коротко.`;
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mime, data: base64 } }
-            ]
-          }]
-        })
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || "Не вдалося розпізнати графік.";
-      const up = /ВГОРУ/i.test(text), dn = /ВНИЗ/i.test(text);
-      return {
-        dir: up && !dn ? "CALL" : dn && !up ? "PUT" : "WAIT",
-        badgeClass: up && !dn ? "badge-call" : dn && !up ? "badge-put" : "badge-wait",
-        arrow: up && !dn ? "↑ ВГОРУ" : dn && !up ? "↓ ВНИЗ" : "⏸ ОЧІКУВАТИ",
-        conf: up || dn ? 78 : 55,
-        text
-      };
-    }
-
-    async function handlePastedImage(dataUrl) {
-      state.pastedImageDataUrl = dataUrl;
-      state.tab = "screenshot";
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "screenshot"));
-      signalBtn.disabled = false;
-      state.prepared = true;
-      state.lastShotNote = "Скріншот отримано! Натисніть «Отримати сигнал» для аналізу.";
-      setConnection("ok", `Скріншот завантажено для ${state.asset}`);
-      renderTabPanel();
-    }
-
-    document.addEventListener("paste", e => {
-      const items = e.clipboardData?.items || [];
-      for (const item of items) {
-        if (item.type.startsWith("image/")) {
-          const file = item.getAsFile();
-          const reader = new FileReader();
-          reader.onload = () => handlePastedImage(reader.result);
-          reader.readAsDataURL(file);
-          break;
-        }
-      }
-    });
-
-    hiddenFileInput.onchange = e => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => handlePastedImage(reader.result);
-      reader.readAsDataURL(file);
-    };
-
-    function drawChart() {
-      const canvas = document.getElementById("chartCanvas");
-      if (!canvas || !state.candles.length) return;
-      const ctx = canvas.getContext("2d");
-      const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 600, h = canvas.clientHeight || 290;
-      canvas.width = w * dpr; canvas.height = h * dpr;
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, w, h);
-      const pad = 16;
-      const maxP = Math.max(...state.candles.map(c => c.high));
-      const minP = Math.min(...state.candles.map(c => c.low));
-      const span = (maxP - minP) || 1;
-      const toY = p => pad + (1 - (p - minP) / span) * (h - pad * 2);
-      const step = (w - pad * 2) / state.candles.length;
-
-      state.candles.forEach((c, i) => {
-        const x = pad + i * step + step * 0.5;
-        const bw = Math.max(2, step * 0.65);
-        const up = c.close >= c.open;
-        ctx.strokeStyle = ctx.fillStyle = up ? "#22c55e" : "#ef4444";
-        ctx.beginPath(); ctx.moveTo(x, toY(c.high)); ctx.lineTo(x, toY(c.low)); ctx.stroke();
-        const yO = toY(c.open), yC = toY(c.close);
-        ctx.fillRect(x - bw / 2, Math.min(yO, yC), bw, Math.max(2, Math.abs(yC - yO)));
-      });
-    }
-
-    function renderHistory() {
-      if (!state.history.length) {
-        historyBox.innerHTML = `<div class="muted">Поки що записів немає.</div>`;
-        return;
-      }
-      historyBox.innerHTML = state.history.slice(0, 30).map(item => {
-        const badgeClass = item.dir === "CALL" ? "badge-call" : item.dir === "PUT" ? "badge-put" : "badge-wait";
-        const arrow = item.dir === "CALL" ? "↑ ВГОРУ" : item.dir === "PUT" ? "↓ ВНИЗ" : "⏸ БЕЗ ВХОДУ";
-        return `
-          <div class="hist-item">
-            <div class="hist-left">
-              <span class="badge-dir ${badgeClass}">${arrow}</span>
-              <span class="badge-conf">${item.conf}%</span>
-              <b>${item.asset}</b>
-              <span class="muted">[${item.exp}]</span>
-            </div>
-            <span class="muted">${item.time}</span>
-          </div>`;
-      }).join("");
-    }
-
-    function renderTabPanel() {
-      const g = GROUPS[state.cat];
-      const prof = getBestIndicatorsForAsset(state.cat, state.asset);
-      if (state.tab === "screenshot") {
-        tabPanel.innerHTML = `
-          <div class="drop-zone" id="dropZone">
-            <div class="ind-badge">POCKET OPTION · CTRL + V</div>
-            <h3 style="margin:0 0 6px;">Встав скріншот графіка (${state.asset})</h3>
-            <div class="muted">На ПК: <b>Win + Shift + S</b> → виділи графік із ціною → сюди <b>Ctrl + V</b> (або клікни, щоб обрати файл)</div>
-            ${state.pastedImageDataUrl ? `<img src="${state.pastedImageDataUrl}" alt="Графік" />` : ""}
-            ${state.lastShotNote ? `<div class="muted" style="margin-top:8px;">${state.lastShotNote}</div>` : ""}
-          </div>`;
-        document.getElementById("dropZone").onclick = () => hiddenFileInput.click();
-      } else if (state.tab === "terminal") {
-        const last = state.candles[state.candles.length - 1];
-        const priceText = last ? last.close.toFixed(last.close < 10 ? 4 : 2) : "—";
-        const body = state.candles.length && state.isLive
-          ? `<canvas id="chartCanvas"></canvas>`
-          : `<div class="ind-box"><div class="muted">${state.sourceLabel}</div></div>`;
-        tabPanel.innerHTML = `
-          <div class="chart-wrap">
-            <div class="chart-meta">
-              <span><b>${state.asset}</b> · ${state.sourceLabel}</span>
-              <span>Остання ціна: <b>${priceText}</b></span>
-            </div>
-            ${body}
-          </div>`;
-        drawChart();
-      } else if (state.tab === "scanner") {
-        const ev = state.candles.length && state.isLive ? evaluateConfluence() : null;
-        tabPanel.innerHTML = `
-          <h3 style="margin:0 0 8px;">AI-сканер · ${state.asset}</h3>
-          <div class="list-card">Авто-набір: <b>${prof.label}</b></div>
-          ${ev ? `<div class="list-card">${ev.notes.join(" · ")}</div>` : `<div class="muted">${state.sourceLabel}</div>`}
-          <div class="muted">Сесія: ${state.sessionText}</div>`;
-      } else {
-        tabPanel.innerHTML = `
-          <div class="ind-box">
-            <div class="ind-badge">${prof.label}</div>
-            <h3 style="margin:0 0 6px;">${state.asset}</h3>
-            <div class="muted">${g.desc}</div>
-            <div class="ind-chips">${prof.list.map(x => `<span class="chip">${x}</span>`).join("")}</div>
-          </div>`;
-      }
-    }
-
-    function syncAssetSelect() {
-      const g = GROUPS[state.cat];
-      assetSelectView.innerHTML = g.items
-        .map(name => `<option value="${name}" ${name === state.asset ? "selected" : ""}>${name} (${g.payout})</option>`)
-        .join("");
-    }
-
-    function render() {
-      const g = GROUPS[state.cat];
-      catsBar.innerHTML = "";
-      Object.entries(GROUPS).forEach(([k, v]) => {
-        const b = document.createElement("button");
-        b.className = "pill" + (state.cat === k ? " active" : "");
-        b.textContent = v.label;
-        b.onclick = async () => {
-          state.cat = k;
-          state.asset = GROUPS[k].items[0];
-          state.prepared = false;
-          state.tab = k === "otc" ? "screenshot" : "terminal";
-          document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === state.tab));
-          render();
-          await loadCandles();
-          renderTabPanel();
-        };
-        catsBar.appendChild(b);
-      });
-
-      pairsGrid.innerHTML = "";
-      g.items.forEach(name => {
-        const card = document.createElement("button");
-        card.className = "pair-card" + (state.asset === name ? " active" : "");
-        card.innerHTML = `<div class="pair-tag"><span>${g.label}</span><span>${g.payout}</span></div><div class="pair-title">${name}</div>`;
-        card.onclick = async () => {
-          state.asset = name;
-          state.prepared = false;
-          render();
-          await loadCandles();
-          renderTabPanel();
-        };
-        pairsGrid.appendChild(card);
-      });
-
-      syncAssetSelect();
-      renderTabPanel();
-    }
-
-    assetSelectView.onchange = async () => {
-      state.asset = assetSelectView.value;
-      state.prepared = false;
-      render();
-      await loadCandles();
-      renderTabPanel();
-    };
-
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.tab = btn.dataset.tab;
-        renderTabPanel();
-      };
-    });
-
-    document.querySelectorAll(".nav-btn").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        const nav = btn.dataset.nav;
-        document.getElementById("pageHome").style.display = (nav === "home" || nav === "signals") ? "grid" : "none";
-        document.getElementById("pageHistory").style.display = nav === "history" ? "block" : "none";
-        document.getElementById("pageAcademy").style.display = nav === "academy" ? "block" : "none";
-        document.getElementById("pageProfile").style.display = nav === "profile" ? "block" : "none";
-        if (nav === "home" || nav === "signals") renderTabPanel();
-        if (nav === "history") renderHistory();
-      };
-    });
-
-    document.getElementById("fullscreenBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        if (tg?.requestFullscreen) tg.requestFullscreen();
-        else if (tg?.expand) tg.expand();
-      }, "✓ Готово");
-    };
-
-    document.getElementById("retryBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        await loadCandles();
-        renderTabPanel();
-      }, "✓ Оновлено");
-    };
-
-    document.getElementById("saveKeysBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        state.tdKey = tdKeyInput.value.trim();
-        state.geminiKey = geminiKeyInput.value.trim();
-        state.springUrl = springUrlInput.value.trim();
-        safeStorageSet("TD_API_KEY", state.tdKey);
-        safeStorageSet("GEMINI_API_KEY", state.geminiKey);
-        safeStorageSet("SPRING_API_URL", state.springUrl);
-        await loadCandles();
-        renderTabPanel();
-        const now = new Date().toLocaleTimeString();
-        saveKeysStatusText.innerHTML = state.geminiKey
-          ? `<span style="color:#22c55e;font-weight:700;">Збережено о ${now}</span> · Gemini ключ: ${state.geminiKey.length} симв.`
-          : `<span style="color:#f59e0b;font-weight:700;">Збережено о ${now}</span> · Поле Gemini порожнє.`;
-      }, "✓ Збережено");
-    };
-
-    document.getElementById("testSpringBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        if (!state.springUrl) throw new Error("Немає URL");
-        const res = await fetch(state.springUrl, { method: "GET" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      }, "✓ Онлайн");
-    };
-
-    expSelect.onchange = async () => {
-      await loadCandles();
-      renderTabPanel();
-    };
-
-    prepareBtn.onclick = async () => {
-      detectMarketSession();
-      await loadCandles();
-      state.prepared = true;
-      signalBtn.disabled = !(state.isLive && state.candles.length) && !state.pastedImageDataUrl;
-      renderTabPanel();
-      signalResult.innerHTML = state.pastedImageDataUrl
-        ? `📸 Готово до аналізу скріншота: <b>${state.asset}</b> (${expSelect.value})`
-        : state.isLive
-          ? `🛠 Підготовлено live: <b>${state.asset}</b> (${expSelect.value})`
-          : `⚠️ Вставте скріншот (<b>Ctrl + V</b>) або підключіть API ключ.`;
-    };
-
-    signalBtn.onclick = async () => {
-      const timeStr = new Date().toLocaleTimeString();
-
-      if (state.tab === "screenshot" && state.pastedImageDataUrl) {
-        signalResult.innerHTML = `⏳ Сканую скріншот...`;
-        let res;
-        if (state.geminiKey) {
-          try { res = await analyzeWithGeminiVision(state.pastedImageDataUrl); }
-          catch (e) { res = await analyzeImagePixels(state.pastedImageDataUrl); res.text += ` (Gemini помилка: ${e.message})`; }
-        } else {
-          res = await analyzeImagePixels(state.pastedImageDataUrl);
-        }
-        state.lastShotNote = res.text;
-        signalResult.innerHTML = `<b>${state.asset}</b> · ${expSelect.value}<br><span class="${res.dir === "CALL" ? "ok" : res.dir === "PUT" ? "bad" : "warn"}">${res.arrow}</span> · ${res.conf}%<br><span class="muted">${res.text}</span>`;
-        state.history.unshift({ time: timeStr, asset: `${state.asset} (скрін)`, exp: expSelect.value, dir: res.dir, conf: res.conf });
-        renderHistory();
-        openSignalModal(`
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span class="badge-dir ${res.badgeClass}" style="font-size:14px;padding:6px 12px;">${res.arrow}</span>
-            <span class="badge-conf" style="font-size:14px;">${res.conf}%</span>
-          </div>
-          <div><b>${state.asset}</b> · Експірація: <b>${expSelect.value}</b></div>
-          <div class="list-card" style="margin:0;">${res.text}</div>
-          <div class="muted">${timeStr}</div>
-        `);
-        renderTabPanel();
-        return;
-      }
-
-      if (!state.prepared || !state.isLive || !state.candles.length) return;
-      const ev = evaluateConfluence();
-      signalResult.innerHTML = `<b>${state.asset}</b> · ${expSelect.value}<br><span class="${ev.dir === "CALL" ? "ok" : ev.dir === "PUT" ? "bad" : "warn"}">${ev.arrow}</span> · ${ev.conf}%<br><span class="muted">${ev.profile} · ${state.sourceLabel}</span>`;
-      state.history.unshift({ time: timeStr, asset: state.asset, exp: expSelect.value, dir: ev.dir, conf: ev.conf });
-      renderHistory();
-      openSignalModal(`
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span class="badge-dir ${ev.badgeClass}" style="font-size:14px;padding:6px 12px;">${ev.arrow}</span>
-          <span class="badge-conf" style="font-size:14px;">Впевненість: ${ev.conf}%</span>
-        </div>
-        <div><b>${state.asset}</b> · Експірація: <b>${expSelect.value}</b></div>
-        <div class="list-card" style="margin:0;"><b>Авто-профіль:</b> ${ev.profile}<br><span class="muted">${ev.notes.join(" · ")}</span></div>
-        <div class="muted">${state.sourceLabel} · ${timeStr}</div>
-      `);
-    };
-
-    document.getElementById("sendSelectionBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        const payload = JSON.stringify({ cat: state.cat, asset: state.asset, exp: expSelect.value, session: state.sessionText });
-        if (tg?.sendData) tg.sendData(payload);
-        else saveKeysStatusText.innerHTML = `<span style="color:#f59e0b;font-weight:700;">Відкрий через кнопку бота в Telegram, щоб передати дані.</span>`;
-      }, "✓ Передано");
-    };
-
-    (async () => {
-      detectMarketSession();
-      render();
-      await loadCandles();
-      renderTabPanel();
-      state.timer = setInterval(async () => {
-        detectMarketSession();
-        if (state.cat === "crypto" || state.tdKey) {
-          await loadCandles();
-          if (state.tab === "terminal") drawChart();
-        }
-      }, 15000);
-    })();
-  </script>
-</body>
-</html>
