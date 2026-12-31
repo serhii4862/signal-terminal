@@ -186,7 +186,7 @@
     .ind-box {
       border: 1px dashed rgba(130, 165, 255, 0.35);
       border-radius: 14px;
-      padding: 20px;
+      padding: 18px;
       text-align: center;
       background: rgba(10, 22, 56, 0.7);
     }
@@ -198,7 +198,23 @@
       color: #b7ccff;
       font-weight: 700;
       font-size: 12px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+    }
+    .ind-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: #dbe6ff;
     }
     .chart-wrap { display: flex; flex-direction: column; gap: 10px; }
     .chart-meta {
@@ -219,14 +235,14 @@
     }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
-    select, .btn-primary, .btn-secondary {
+    select, input[type="text"], .btn-primary, .btn-secondary {
       width: 100%;
       border-radius: 12px;
       padding: 12px 14px;
       font-size: 14px;
       font-weight: 700;
     }
-    select {
+    select, input[type="text"] {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -317,7 +333,7 @@
     .modal-backdrop.open { display: flex; }
     .modal-card {
       width: 100%;
-      max-width: 420px;
+      max-width: 440px;
       background: var(--panel);
       border: 1px solid rgba(130, 165, 255, 0.45);
       border-radius: 18px;
@@ -429,15 +445,20 @@
       </section>
 
       <section class="card" id="pageAcademy" style="display:none;">
-        <h3 style="margin:0 0 10px;">Академія та профілі</h3>
-        <div class="list-card"><b>Крипта:</b> синхронізація з Binance Spot (klines + EMA 20 + RSI 14).</div>
-        <div class="list-card"><b>Валюти / Акції:</b> каталог для орієнтиру; без відкритого стріму свічки з біржі не підтягуються.</div>
-        <div class="list-card"><b>OTC:</b> внутрішня модель брокера — підвищений ризик.</div>
+        <h3 style="margin:0 0 10px;">Авто-профілі індикаторів</h3>
+        <div class="list-card"><b>Крипта (Binance Spot):</b> EMA 20 + RSI 14 + Bollinger Bands (або EMA 9/21 для швидких альтів). Працює без ключа.</div>
+        <div class="list-card"><b>Валюти (FX):</b> MACD + EMA 20/50 + RSI 14. Потребує вашого ключа Twelve Data у «Профілі».</div>
+        <div class="list-card"><b>Акції:</b> EMA 50 + RSI 14 + ATR 14. Потребує вашого ключа Twelve Data у «Профілі».</div>
       </section>
 
       <section class="card" id="pageProfile" style="display:none;">
-        <h3 style="margin:0 0 10px;">Профіль сесії</h3>
+        <h3 style="margin:0 0 10px;">Профіль сесії та API</h3>
         <div class="list-card" id="profileUser">Користувач: Telegram WebApp</div>
+        <div class="field" style="margin-top:12px;">
+          <label>Ключ Twelve Data (для реальних Валют/Акцій)</label>
+          <input type="text" id="tdKeyInput" placeholder="Вставте ваш API key (зберігається лише локально)" />
+        </div>
+        <button class="btn-primary" id="saveTdKeyBtn">Зберегти ключ і оновити</button>
         <button class="btn-secondary" id="sendSelectionBtn">Передати вибір у чат бота</button>
       </section>
     </main>
@@ -465,71 +486,91 @@
     }
 
     const BINANCE_MAP = {
-      "Bitcoin": "BTCUSDT", "Bitcoin OTC": "BTCUSDT",
-      "Ethereum": "ETHUSDT", "Ethereum OTC": "ETHUSDT",
-      "Cardano OTC": "ADAUSDT", "Cardano": "ADAUSDT",
-      "Avalanche OTC": "AVAXUSDT", "Avalanche": "AVAXUSDT",
-      "Chainlink OTC": "LINKUSDT", "Chainlink": "LINKUSDT",
-      "Litecoin OTC": "LTCUSDT", "Litecoin": "LTCUSDT",
-      "Solana OTC": "SOLUSDT", "Solana": "SOLUSDT",
-      "Toncoin OTC": "TONUSDT", "Toncoin": "TONUSDT",
-      "Polkadot OTC": "DOTUSDT", "Polkadot": "DOTUSDT",
-      "TRON OTC": "TRXUSDT", "TRON": "TRXUSDT",
-      "Dash": "DASHUSDT", "Dash OTC": "DASHUSDT",
-      "BNB OTC": "BNBUSDT", "BNB": "BNBUSDT",
-      "Dogecoin OTC": "DOGEUSDT", "Dogecoin": "DOGEUSDT",
-      "Polygon OTC": "POLUSDT", "XRP OTC": "XRPUSDT", "XRP": "XRPUSDT"
+      "Bitcoin": "BTCUSDT",
+      "Ethereum": "ETHUSDT",
+      "Cardano": "ADAUSDT",
+      "Avalanche": "AVAXUSDT",
+      "Chainlink": "LINKUSDT",
+      "Litecoin": "LTCUSDT",
+      "Solana": "SOLUSDT",
+      "Toncoin": "TONUSDT",
+      "Polkadot": "DOTUSDT",
+      "TRON": "TRXUSDT",
+      "Dash": "DASHUSDT",
+      "BNB": "BNBUSDT",
+      "Dogecoin": "DOGEUSDT",
+      "XRP": "XRPUSDT"
+    };
+
+    const TWELVE_DATA_MAP = {
+      "EUR/USD": "EUR/USD",
+      "GBP/USD": "GBP/USD",
+      "USD/JPY": "USD/JPY",
+      "USD/CHF": "USD/CHF",
+      "AUD/USD": "AUD/USD",
+      "USD/CAD": "USD/CAD",
+      "NZD/USD": "NZD/USD",
+      "EUR/GBP": "EUR/GBP",
+      "EUR/JPY": "EUR/JPY",
+      "EUR/CHF": "EUR/CHF",
+      "GBP/JPY": "GBP/JPY",
+      "AUD/JPY": "AUD/JPY",
+      "CAD/JPY": "CAD/JPY",
+      "Apple": "AAPL",
+      "Boeing Company": "BA",
+      "Intel": "INTC",
+      "Coinbase Global": "COIN",
+      "Netflix": "NFLX",
+      "AMD": "AMD",
+      "VISA": "V",
+      "Microsoft": "MSFT",
+      "Johnson & Johnson": "JNJ",
+      "McDonald's": "MCD",
+      "Tesla": "TSLA",
+      "Pfizer": "PFE"
     };
 
     const GROUPS = {
       crypto: {
         label: "Крипта",
-        indicator: "EMA 20 + RSI 14",
-        desc: "Binance Spot klines (орієнтир для 3–5 хв)",
-        payout: "90%",
-        items: [
-          "Bitcoin", "Ethereum", "Solana", "Cardano", "Avalanche", "Chainlink",
-          "Litecoin", "Toncoin", "Polkadot", "TRON", "Dash", "BNB", "Dogecoin", "XRP",
-          "Bitcoin OTC", "Ethereum OTC", "Solana OTC", "Cardano OTC", "Avalanche OTC",
-          "Chainlink OTC", "Litecoin OTC", "Toncoin OTC", "Polkadot OTC", "TRON OTC",
-          "BNB OTC", "Dogecoin OTC", "Polygon OTC", "XRP OTC"
-        ]
+        indicator: "EMA 20 + RSI 14 + BB",
+        desc: "Живий потік Binance Spot klines (без ключа).",
+        payout: "Spot",
+        items: Object.keys(BINANCE_MAP)
       },
       reg: {
         label: "Валюти",
-        indicator: "MACD + EMA 20/50",
-        desc: "Каталог валютних пар (без відкритого стріму в браузері)",
-        payout: "85%",
+        indicator: "MACD + EMA 20/50 + RSI 14",
+        desc: "Потребує ключа Twelve Data у «Профілі».",
+        payout: "FX",
         items: [
           "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD",
-          "EUR/GBP", "EUR/JPY", "EUR/CHF", "GBP/JPY", "AUD/JPY", "CAD/JPY",
-          "EUR/USD OTC", "GBP/USD OTC", "USD/JPY OTC", "AUD/USD OTC", "EUR/GBP OTC", "USD/CHF OTC"
+          "EUR/GBP", "EUR/JPY", "EUR/CHF", "GBP/JPY", "AUD/JPY", "CAD/JPY"
         ]
       },
       stocks: {
         label: "Акції",
-        indicator: "EMA 20/50 + RSI",
-        desc: "Каталог акцій (без відкритого стріму в браузері)",
-        payout: "86%",
+        indicator: "EMA 50 + RSI 14 + ATR 14",
+        desc: "Потребує ключа Twelve Data у «Профілі».",
+        payout: "EQ",
         items: [
           "Apple", "Boeing Company", "Intel", "Coinbase Global", "Netflix", "AMD",
-          "VISA", "Microsoft", "Johnson & Johnson", "McDonald's", "Tesla", "Pfizer",
-          "Apple OTC", "Boeing Company OTC", "Intel OTC", "Coinbase Global OTC",
-          "Netflix OTC", "AMD OTC", "VISA OTC", "Microsoft OTC", "McDonald's OTC", "Tesla OTC"
-        ]
-      },
-      otc: {
-        label: "OTC (ризик)",
-        indicator: "EMA 9/21 + Тіні",
-        desc: "Внутрішня модель брокера — підвищений ризик",
-        payout: "92%",
-        items: [
-          "AUD/CAD OTC", "AUD/CHF OTC", "AUD/CNY OTC", "AUD/NZD OTC", "AUD/USD OTC",
-          "EUR/CHF OTC", "EUR/GBP OTC", "EUR/JPY OTC", "GBP/USD OTC", "USD/JPY OTC",
-          "Bitcoin OTC", "Ethereum OTC", "Solana OTC", "Toncoin OTC", "Litecoin OTC"
+          "VISA", "Microsoft", "Johnson & Johnson", "McDonald's", "Tesla", "Pfizer"
         ]
       }
     };
+
+    function getBestIndicatorsForAsset(cat, asset) {
+      if (asset === "Bitcoin" || asset === "Ethereum") {
+        return { label: "EMA 20/50 + RSI 14 + BB", list: ["EMA20", "EMA50", "RSI", "BB"] };
+      }
+      if (asset === "Solana" || asset === "Dogecoin" || asset === "Cardano" || asset === "Toncoin") {
+        return { label: "EMA 9/21 + RSI 14 + BB", list: ["EMA9", "EMA21", "RSI", "BB"] };
+      }
+      if (cat === "crypto") return { label: "EMA 20 + RSI 14 + BB", list: ["EMA20", "RSI", "BB"] };
+      if (cat === "reg") return { label: "MACD + EMA 20/50 + RSI 14", list: ["EMA20", "EMA50", "MACD", "RSI"] };
+      return { label: "EMA 50 + RSI 14 + ATR 14", list: ["EMA20", "EMA50", "RSI", "ATR"] };
+    }
 
     const state = {
       cat: "crypto",
@@ -537,9 +578,11 @@
       tab: "terminal",
       prepared: false,
       candles: [],
+      isLive: false,
       sourceLabel: "Очікування",
       sessionText: "",
       history: [],
+      tdKey: localStorage.getItem("TD_API_KEY") || "",
       timer: null
     };
 
@@ -557,6 +600,8 @@
     const connText = document.getElementById("connText");
     const signalModal = document.getElementById("signalModal");
     const modalBody = document.getElementById("modalBody");
+    const tdKeyInput = document.getElementById("tdKeyInput");
+    tdKeyInput.value = state.tdKey;
 
     function openSignalModal(html) {
       modalBody.innerHTML = html;
@@ -586,58 +631,175 @@
       sessionAutoOpt.textContent = label;
     }
 
-    async function loadCandles() {
-      const symbol = BINANCE_MAP[state.asset];
-      const interval = expSelect.value;
-
-      if (!symbol) {
-        state.candles = [];
-        state.sourceLabel = `Орієнтир (без живого стріму для ${state.asset})`;
-        setConnection("warn", `Режим орієнтиру: для ${state.asset} немає відкритого API`);
-        return;
-      }
-
-      try {
-        const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=60`;
-        const res = await fetch(url);
-        if (!res.ok) {
-          state.sourceLabel = `Помилка Binance (HTTP ${res.status})`;
-          setConnection("err", `Втрачено зв'язок з Binance (HTTP ${res.status})`);
-          return;
-        }
-        const raw = await res.json();
-        state.candles = raw.map(k => ({
-          open: parseFloat(k[1]),
-          high: parseFloat(k[2]),
-          low: parseFloat(k[3]),
-          close: parseFloat(k[4])
-        }));
-        state.sourceLabel = `Binance ${symbol} (${interval})`;
-        setConnection("ok", `Зв'язок активний · ${state.sourceLabel}`);
-      } catch (e) {
-        state.sourceLabel = "Помилка мережі при запиті до Binance";
-        setConnection("err", "Немає зв'язку з Binance — натисніть «Повторити зв'язок»");
-      }
+    function toTdInterval(iv) {
+      return ({ "1m": "1min", "3m": "5min", "5m": "5min", "15m": "15min", "1h": "1h" })[iv] || "5min";
     }
 
+    async function loadCandles() {
+      const interval = expSelect.value;
+      state.candles = [];
+      state.isLive = false;
+      signalBtn.disabled = true;
+
+      if (BINANCE_MAP[state.asset]) {
+        const symbol = BINANCE_MAP[state.asset];
+        try {
+          const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=60`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const raw = await res.json();
+          state.candles = raw.map(k => ({
+            open: parseFloat(k[1]),
+            high: parseFloat(k[2]),
+            low: parseFloat(k[3]),
+            close: parseFloat(k[4])
+          }));
+          state.isLive = true;
+          state.sourceLabel = `Binance Live · ${symbol} (${interval})`;
+          setConnection("ok", `Зв'язок активний · ${state.sourceLabel}`);
+          return;
+        } catch (e) {
+          state.sourceLabel = `Немає з'єднання з сервером (${e.message})`;
+          setConnection("err", `Немає з'єднання з Binance`);
+          return;
+        }
+      }
+
+      const tdSym = TWELVE_DATA_MAP[state.asset];
+      if (tdSym && state.tdKey) {
+        try {
+          const tdIv = toTdInterval(interval);
+          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(tdSym)}&interval=${tdIv}&outputsize=60&apikey=${encodeURIComponent(state.tdKey)}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (data.status === "error" || !Array.isArray(data.values)) {
+            throw new Error(data.message || "Помилка API");
+          }
+          state.candles = data.values.slice().reverse().map(k => ({
+            open: parseFloat(k.open),
+            high: parseFloat(k.high),
+            low: parseFloat(k.low),
+            close: parseFloat(k.close)
+          }));
+          state.isLive = true;
+          state.sourceLabel = `Twelve Data Live · ${tdSym} (${tdIv})`;
+          setConnection("ok", `Зв'язок активний · ${state.sourceLabel}`);
+          return;
+        } catch (e) {
+          state.sourceLabel = `Немає з'єднання з сервером (${e.message})`;
+          setConnection("err", `Помилка Twelve Data`);
+          return;
+        }
+      }
+
+      state.sourceLabel = "Немає підключення (додайте ключ Twelve Data у «Профілі»)";
+      setConnection("warn", "Немає з'єднання з сервером котирувань");
+    }
+
+    function calcEMA(closes, period) {
+      const k = 2 / (period + 1);
+      let ema = closes[0];
+      for (let i = 1; i < closes.length; i++) ema = closes[i] * k + ema * (1 - k);
+      return ema;
+    }
+    function calcEMASeries(closes, period) {
+      const k = 2 / (period + 1);
+      let ema = closes[0];
+      return closes.map((p, i) => (ema = i === 0 ? p : p * k + ema * (1 - k)));
+    }
     function calcRSI(closes, period = 14) {
       if (closes.length <= period) return 50;
       let gains = 0, losses = 0;
       for (let i = closes.length - period; i < closes.length; i++) {
         const diff = closes[i] - closes[i - 1];
-        if (diff >= 0) gains += diff;
-        else losses -= diff;
+        if (diff >= 0) gains += diff; else losses -= diff;
       }
       if (losses === 0) return 100;
-      const rs = gains / losses;
-      return 100 - 100 / (1 + rs);
+      return 100 - 100 / (1 + gains / losses);
+    }
+    function calcBB(closes, period = 20) {
+      const slice = closes.slice(-period);
+      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+      const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / slice.length;
+      const std = Math.sqrt(variance);
+      return { upper: mean + 2 * std, mid: mean, lower: mean - 2 * std };
+    }
+    function calcMACD(closes) {
+      const e12 = calcEMASeries(closes, 12);
+      const e26 = calcEMASeries(closes, 26);
+      const macdLine = e12.map((v, i) => v - e26[i]);
+      const sigLine = calcEMASeries(macdLine, 9);
+      const last = macdLine.length - 1;
+      return { hist: macdLine[last] - sigLine[last] };
+    }
+    function calcATR(candles, period = 14) {
+      let sum = 0;
+      for (let i = Math.max(1, candles.length - period); i < candles.length; i++) {
+        const c = candles[i], p = candles[i - 1];
+        sum += Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close));
+      }
+      return sum / Math.min(period, candles.length - 1 || 1);
     }
 
-    function calcEMA(closes, period = 20) {
-      const k = 2 / (period + 1);
-      let ema = closes[0];
-      for (let i = 1; i < closes.length; i++) ema = closes[i] * k + ema * (1 - k);
-      return ema;
+    function evaluateConfluence() {
+      const prof = getBestIndicatorsForAsset(state.cat, state.asset);
+      const closes = state.candles.map(c => c.close);
+      const last = closes[closes.length - 1];
+      let bull = 0, bear = 0;
+      const notes = [];
+
+      if (prof.list.includes("EMA9") && prof.list.includes("EMA21")) {
+        const e9 = calcEMA(closes, 9), e21 = calcEMA(closes, 21);
+        if (e9 > e21) { bull++; notes.push("EMA 9>21 (↑)"); }
+        else { bear++; notes.push("EMA 9<21 (↓)"); }
+      }
+      if (prof.list.includes("EMA20")) {
+        const e20 = calcEMA(closes, 20);
+        if (last > e20) { bull++; notes.push("Ціна > EMA20 (↑)"); }
+        else { bear++; notes.push("Ціна < EMA20 (↓)"); }
+      }
+      if (prof.list.includes("EMA50")) {
+        const e50 = calcEMA(closes, 50);
+        if (last > e50) { bull++; notes.push("Ціна > EMA50 (↑)"); }
+        else { bear++; notes.push("Ціна < EMA50 (↓)"); }
+      }
+      if (prof.list.includes("RSI")) {
+        const rsi = calcRSI(closes);
+        if (rsi < 35) { bull++; notes.push(`RSI ${rsi.toFixed(0)} (↑)`); }
+        else if (rsi > 65) { bear++; notes.push(`RSI ${rsi.toFixed(0)} (↓)`); }
+        else if (rsi >= 50) { bull += 0.5; notes.push(`RSI ${rsi.toFixed(0)} (↑)`); }
+        else { bear += 0.5; notes.push(`RSI ${rsi.toFixed(0)} (↓)`); }
+      }
+      if (prof.list.includes("BB")) {
+        const bb = calcBB(closes);
+        if (last <= bb.lower * 1.001) { bull++; notes.push("Нижня BB (↑)"); }
+        else if (last >= bb.upper * 0.999) { bear++; notes.push("Верхня BB (↓)"); }
+      }
+      if (prof.list.includes("MACD")) {
+        const m = calcMACD(closes);
+        if (m.hist > 0) { bull++; notes.push("MACD > 0 (↑)"); }
+        else { bear++; notes.push("MACD < 0 (↓)"); }
+      }
+      if (prof.list.includes("ATR")) {
+        const atr = calcATR(state.candles);
+        notes.push(`ATR ${atr.toFixed(last < 10 ? 4 : 2)}`);
+      }
+
+      const total = bull + bear || 1;
+      let dir = "WAIT", badgeClass = "badge-wait", arrow = "⏸ БЕЗ ВХОДУ";
+      let conf = Math.round((Math.max(bull, bear) / total) * 100);
+
+      if (bull > bear && conf >= 62) {
+        dir = "CALL"; badgeClass = "badge-call"; arrow = "↑ ВГОРУ";
+        conf = Math.min(94, Math.max(66, conf));
+      } else if (bear > bull && conf >= 62) {
+        dir = "PUT"; badgeClass = "badge-put"; arrow = "↓ ВНИЗ";
+        conf = Math.min(94, Math.max(66, conf));
+      } else {
+        conf = Math.min(59, conf);
+      }
+
+      return { dir, badgeClass, arrow, conf, profile: prof.label, notes };
     }
 
     function drawChart() {
@@ -676,15 +838,13 @@
       });
 
       const closes = state.candles.map(c => c.close);
-      const k = 2 / 21;
-      let ema = closes[0];
+      const ema20 = calcEMASeries(closes, 20);
       ctx.strokeStyle = "#60a5fa";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      closes.forEach((p, i) => {
-        ema = i === 0 ? p : p * k + ema * (1 - k);
+      ema20.forEach((p, i) => {
         const x = pad + i * step + step * 0.5;
-        const y = toY(ema);
+        const y = toY(p);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
@@ -713,12 +873,13 @@
 
     function renderTabPanel() {
       const g = GROUPS[state.cat];
+      const prof = getBestIndicatorsForAsset(state.cat, state.asset);
       if (state.tab === "terminal") {
         const last = state.candles[state.candles.length - 1];
         const priceText = last ? last.close.toFixed(last.close < 10 ? 4 : 2) : "—";
-        const body = state.candles.length
+        const body = state.candles.length && state.isLive
           ? `<canvas id="chartCanvas"></canvas>`
-          : `<div class="ind-box"><div class="muted">${state.sourceLabel}. Натисніть «Підготувати» та «Отримати сигнал».</div></div>`;
+          : `<div class="ind-box"><div class="muted">${state.sourceLabel}.</div></div>`;
         tabPanel.innerHTML = `
           <div class="chart-wrap">
             <div class="chart-meta">
@@ -729,20 +890,21 @@
           </div>`;
         drawChart();
       } else if (state.tab === "scanner") {
-        const closes = state.candles.map(c => c.close);
-        const rsi = closes.length ? calcRSI(closes).toFixed(1) : "—";
-        const ema = closes.length ? calcEMA(closes, 20).toFixed(closes[closes.length - 1] < 10 ? 4 : 2) : "—";
+        const ev = state.candles.length && state.isLive ? evaluateConfluence() : null;
         tabPanel.innerHTML = `
-          <h3 style="margin:0 0 8px;">AI-сканер</h3>
-          <div class="list-card">RSI(14): <b>${rsi}</b></div>
-          <div class="list-card">EMA(20): <b>${ema}</b></div>
+          <h3 style="margin:0 0 8px;">AI-сканер · ${state.asset}</h3>
+          <div class="list-card">Авто-набір: <b>${prof.label}</b></div>
+          ${ev ? `<div class="list-card">${ev.notes.join(" · ")}</div>` : `<div class="muted">${state.sourceLabel}.</div>`}
           <div class="muted">Сесія: ${state.sessionText}</div>`;
       } else {
         tabPanel.innerHTML = `
           <div class="ind-box">
-            <div class="ind-badge">${g.indicator}</div>
-            <h3 style="margin:0 0 6px;">${g.label} — активний профіль</h3>
+            <div class="ind-badge">${prof.label}</div>
+            <h3 style="margin:0 0 6px;">${state.asset} — авто-підбір індикаторів</h3>
             <div class="muted">${g.desc}</div>
+            <div class="ind-chips">
+              ${prof.list.map(x => `<span class="chip">${x}</span>`).join("")}
+            </div>
           </div>`;
       }
     }
@@ -765,7 +927,6 @@
           state.cat = k;
           state.asset = GROUPS[k].items[0];
           state.prepared = false;
-          signalBtn.disabled = true;
           render();
           await loadCandles();
           renderTabPanel();
@@ -781,7 +942,6 @@
         card.onclick = async () => {
           state.asset = name;
           state.prepared = false;
-          signalBtn.disabled = true;
           render();
           await loadCandles();
           renderTabPanel();
@@ -796,7 +956,6 @@
     assetSelectView.onchange = async () => {
       state.asset = assetSelectView.value;
       state.prepared = false;
-      signalBtn.disabled = true;
       render();
       await loadCandles();
       renderTabPanel();
@@ -836,6 +995,13 @@
       renderTabPanel();
     };
 
+    document.getElementById("saveTdKeyBtn").onclick = async () => {
+      state.tdKey = tdKeyInput.value.trim();
+      localStorage.setItem("TD_API_KEY", state.tdKey);
+      await loadCandles();
+      renderTabPanel();
+    };
+
     expSelect.onchange = async () => {
       await loadCandles();
       renderTabPanel();
@@ -844,55 +1010,32 @@
     prepareBtn.onclick = async () => {
       detectMarketSession();
       await loadCandles();
+      const prof = getBestIndicatorsForAsset(state.cat, state.asset);
       state.prepared = true;
-      signalBtn.disabled = false;
+      signalBtn.disabled = !(state.isLive && state.candles.length);
       renderTabPanel();
-      signalResult.innerHTML = `🛠 Підготовлено: <b>${state.asset}</b> (${expSelect.value}) · ${state.sourceLabel}.`;
+      signalResult.innerHTML = state.isLive
+        ? `🛠 Підготовлено: <b>${state.asset}</b> (${expSelect.value})<br><span class="muted">Індикатори: ${prof.label}</span>`
+        : `⚠️ ${state.sourceLabel}. Сигнал заблоковано.`;
     };
 
     signalBtn.onclick = () => {
-      if (!state.prepared) return;
-
-      let dir, verdict, conf, badgeClass, arrow;
-      if (state.candles.length) {
-        const closes = state.candles.map(c => c.close);
-        const rsi = calcRSI(closes);
-        const ema = calcEMA(closes, 20);
-        const last = closes[closes.length - 1];
-        const diffPct = Math.abs((last - ema) / ema) * 100;
-
-        if (last > ema && rsi < 72) {
-          dir = "CALL"; badgeClass = "badge-call"; arrow = "↑ ВГОРУ";
-          conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
-          verdict = `<span class="ok">↑ ВГОРУ (CALL)</span> · ${conf}%`;
-        } else if (last < ema && rsi > 28) {
-          dir = "PUT"; badgeClass = "badge-put"; arrow = "↓ ВНИЗ";
-          conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
-          verdict = `<span class="bad">↓ ВНИЗ (PUT)</span> · ${conf}%`;
-        } else {
-          dir = "WAIT"; badgeClass = "badge-wait"; arrow = "⏸ БЕЗ ВХОДУ";
-          conf = Math.max(40, Math.round(100 - Math.abs(50 - rsi)));
-          verdict = `<span class="warn">⏸ БЕЗ ВХОДУ</span> · ${conf}% (RSI ${rsi.toFixed(0)})`;
-        }
-      } else {
-        dir = "WAIT"; badgeClass = "badge-wait"; arrow = "⏸ БЕЗ ЖИВОГО СТРІМУ";
-        conf = 50;
-        verdict = `<span class="warn">⏸ БЕЗ ЖИВОГО СТРІМУ</span> · потрібен біржовий графік`;
-      }
-
+      if (!state.prepared || !state.isLive || !state.candles.length) return;
+      const ev = evaluateConfluence();
       const timeStr = new Date().toLocaleTimeString();
-      signalResult.innerHTML = `<b>${state.asset}</b> · ${expSelect.value}<br>${verdict}<br><span class="muted">${state.sourceLabel}</span>`;
-      state.history.unshift({ time: timeStr, asset: state.asset, exp: expSelect.value, dir, conf });
+
+      signalResult.innerHTML = `<b>${state.asset}</b> · ${expSelect.value}<br><span class="${ev.dir === "CALL" ? "ok" : ev.dir === "PUT" ? "bad" : "warn"}">${ev.arrow}</span> · ${ev.conf}%<br><span class="muted">${ev.profile} · ${state.sourceLabel}</span>`;
+      state.history.unshift({ time: timeStr, asset: state.asset, exp: expSelect.value, dir: ev.dir, conf: ev.conf });
       renderHistory();
 
       openSignalModal(`
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span class="badge-dir ${badgeClass}" style="font-size:14px;padding:6px 12px;">${arrow}</span>
-          <span class="badge-conf" style="font-size:14px;">Впевненість: ${conf}%</span>
+          <span class="badge-dir ${ev.badgeClass}" style="font-size:14px;padding:6px 12px;">${ev.arrow}</span>
+          <span class="badge-conf" style="font-size:14px;">Впевненість: ${ev.conf}%</span>
         </div>
         <div><b>${state.asset}</b> · Експірація: <b>${expSelect.value}</b></div>
-        <div class="muted">${state.sourceLabel}</div>
-        <div class="muted">Сесія: ${state.sessionText} · ${timeStr}</div>
+        <div class="list-card" style="margin:0;"><b>Авто-профіль:</b> ${ev.profile}<br><span class="muted">${ev.notes.join(" · ")}</span></div>
+        <div class="muted">${state.sourceLabel} · ${timeStr}</div>
       `);
     };
 
@@ -914,7 +1057,7 @@
       renderTabPanel();
       state.timer = setInterval(async () => {
         detectMarketSession();
-        if (state.cat === "crypto") {
+        if (state.cat === "crypto" || state.tdKey) {
           await loadCandles();
           if (state.tab === "terminal") drawChart();
         }
