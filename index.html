@@ -67,7 +67,7 @@
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
     .header-row {
       display: flex;
@@ -90,6 +90,35 @@
     .pill.active {
       background: linear-gradient(90deg, var(--accent), var(--accent-2));
       border-color: transparent;
+    }
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .status-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--ok); display: inline-block;
+    }
+    .dot.err { background: var(--bad); }
+    .dot.warn { background: var(--warn); }
+    .btn-mini {
+      background: var(--panel-2);
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
     }
     .pairs-grid {
       display: grid;
@@ -215,6 +244,7 @@
       cursor: pointer;
       margin-top: 8px;
     }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
     .result {
       margin-top: 12px;
       padding: 12px;
@@ -297,6 +327,14 @@
         <button class="pill" id="fullscreenBtn">На весь екран</button>
       </div>
 
+      <div class="status-bar">
+        <div class="status-left">
+          <span class="dot" id="connDot"></span>
+          <span id="connText">Синхронізація...</span>
+        </div>
+        <button class="btn-mini" id="retryBtn">Повторити зв'язок</button>
+      </div>
+
       <div class="pairs-grid" id="pairsGrid"></div>
 
       <div class="tabs">
@@ -332,7 +370,7 @@
           <button class="btn-primary" id="prepareBtn">Підготувати</button>
           <button class="btn-secondary" id="signalBtn" disabled>Отримати сигнал</button>
           <div class="result" id="signalResult">
-            Оберіть актив (для крипти підключається Binance Spot), натисніть <b>Підготувати</b>, потім <b>Отримати сигнал</b>.
+            Оберіть актив, натисніть <b>Підготувати</b>, потім <b>Отримати сигнал</b>.
           </div>
         </section>
       </div>
@@ -344,8 +382,8 @@
 
       <section class="card" id="pageAcademy" style="display:none;">
         <h3 style="margin:0 0 10px;">Академія та профілі</h3>
-        <div class="list-card"><b>Крипта:</b> Binance Spot klines + EMA 20 + RSI(14).</div>
-        <div class="list-card"><b>Валюти / Акції / Сировина:</b> повний каталог, але без платного/відкритого стріму реальні свічки не підтягуються.</div>
+        <div class="list-card"><b>Крипта:</b> автоматична синхронізація з Binance Spot (klines + EMA 20 + RSI 14).</div>
+        <div class="list-card"><b>Валюти / Акції / Сировина:</b> каталог для орієнтиру; без відкритого стріму свічки з біржі не підтягуються.</div>
         <div class="list-card"><b>OTC:</b> внутрішня модель брокера — підвищений ризик.</div>
       </section>
 
@@ -377,7 +415,9 @@
       "ADA/USDT": "ADAUSDT", "DOGE/USDT": "DOGEUSDT",
       "TON/USDT": "TONUSDT", "TON/USDT OTC": "TONUSDT",
       "LINK/USDT": "LINKUSDT", "LTC/USDT": "LTCUSDT",
-      "DASH/USDT": "DASHUSDT", "TRX/USDT": "TRXUSDT"
+      "DASH/USDT": "DASHUSDT", "TRX/USDT": "TRXUSDT",
+      "AVAX/USDT": "AVAXUSDT", "DOT/USDT": "DOTUSDT",
+      "NEAR/USDT": "NEARUSDT", "SUI/USDT": "SUIUSDT"
     };
 
     const GROUPS = {
@@ -386,11 +426,7 @@
         indicator: "EMA 20 + RSI 14",
         desc: "Binance Spot klines (орієнтир для 3–5 хв)",
         payout: "90%",
-        items: [
-          "BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT", "ADA/USDT",
-          "DOGE/USDT", "TON/USDT", "LINK/USDT", "LTC/USDT", "DASH/USDT", "TRX/USDT",
-          "BTC/USDT OTC", "ETH/USDT OTC", "SOL/USDT OTC", "BNB/USDT OTC", "XRP/USDT OTC", "TON/USDT OTC"
-        ]
+        items: Object.keys(BINANCE_MAP)
       },
       reg: {
         label: "Валюти",
@@ -442,6 +478,7 @@
       prepared: false,
       candles: [],
       sourceLabel: "Очікування",
+      connStatus: "warn", // ok | warn | err
       sessionText: "",
       history: [],
       timer: null
@@ -457,6 +494,14 @@
     const signalBtn = document.getElementById("signalBtn");
     const signalResult = document.getElementById("signalResult");
     const historyBox = document.getElementById("historyBox");
+    const connDot = document.getElementById("connDot");
+    const connText = document.getElementById("connText");
+
+    function setConnection(status, text) {
+      state.connStatus = status;
+      connDot.className = "dot" + (status === "err" ? " err" : status === "warn" ? " warn" : "");
+      connText.textContent = text;
+    }
 
     function detectMarketSession() {
       const now = new Date();
@@ -471,13 +516,55 @@
       sessionAutoOpt.textContent = label;
     }
 
+    async function syncBinanceCatalog() {
+      try {
+        const res = await fetch("https://api.binance.com/api/v3/exchangeInfo");
+        if (!res.ok) return;
+        const data = await res.json();
+        const activeSet = new Set(
+          (data.symbols || [])
+            .filter(s => s.status === "TRADING" && s.quoteAsset === "USDT")
+            .map(s => s.symbol)
+        );
+        const popular = [
+          ["BTC/USDT", "BTCUSDT"], ["ETH/USDT", "ETHUSDT"], ["SOL/USDT", "SOLUSDT"],
+          ["BNB/USDT", "BNBUSDT"], ["XRP/USDT", "XRPUSDT"], ["ADA/USDT", "ADAUSDT"],
+          ["DOGE/USDT", "DOGEUSDT"], ["TON/USDT", "TONUSDT"], ["LINK/USDT", "LINKUSDT"],
+          ["LTC/USDT", "LTCUSDT"], ["DASH/USDT", "DASHUSDT"], ["TRX/USDT", "TRXUSDT"],
+          ["AVAX/USDT", "AVAXUSDT"], ["DOT/USDT", "DOTUSDT"], ["NEAR/USDT", "NEARUSDT"],
+          ["SUI/USDT", "SUIUSDT"], ["POL/USDT", "POLUSDT"], ["UNI/USDT", "UNIUSDT"]
+        ];
+        const nextMap = {};
+        const nextItems = [];
+        for (const [label, sym] of popular) {
+          if (activeSet.has(sym)) {
+            nextMap[label] = sym;
+            nextItems.push(label);
+            const otcLabel = `${label} OTC`;
+            nextMap[otcLabel] = sym;
+            nextItems.push(otcLabel);
+          }
+        }
+        if (nextItems.length) {
+          Object.assign(BINANCE_MAP, nextMap);
+          GROUPS.crypto.items = nextItems;
+          if (!nextItems.includes(state.asset) && state.cat === "crypto") {
+            state.asset = nextItems[0];
+          }
+        }
+      } catch (_) {
+        // Залишаємо локальний список, якщо exchangeInfo недоступний
+      }
+    }
+
     async function loadCandles() {
       const symbol = BINANCE_MAP[state.asset];
       const interval = expSelect.value;
 
       if (!symbol) {
         state.candles = [];
-        state.sourceLabel = `Немає відкритого потоку для ${state.asset}`;
+        state.sourceLabel = `Орієнтир (без живого стріму для ${state.asset})`;
+        setConnection("warn", `Режим орієнтиру: для ${state.asset} немає відкритого API`);
         return;
       }
 
@@ -486,6 +573,7 @@
         const res = await fetch(url);
         if (!res.ok) {
           state.sourceLabel = `Помилка Binance (HTTP ${res.status})`;
+          setConnection("err", `Втрачено зв'язок з Binance (HTTP ${res.status})`);
           return;
         }
         const raw = await res.json();
@@ -496,8 +584,10 @@
           close: parseFloat(k[4])
         }));
         state.sourceLabel = `Binance ${symbol} (${interval})`;
+        setConnection("ok", `Зв'язок активний · ${state.sourceLabel}`);
       } catch (e) {
         state.sourceLabel = "Помилка мережі при запиті до Binance";
+        setConnection("err", "Немає зв'язку з Binance — натисніть «Повторити зв'язок»");
       }
     }
 
@@ -578,7 +668,7 @@
       }
       historyBox.innerHTML = state.history.slice(0, 30).map(item => {
         const badgeClass = item.dir === "CALL" ? "badge-call" : item.dir === "PUT" ? "badge-put" : "badge-wait";
-        const arrow = item.dir === "CALL" ? "↑ ВГОРУ" : item.dir === "PUT" ? "↓ ВНИЗ" : "⏸ NO TRADE";
+        const arrow = item.dir === "CALL" ? "↑ ВГОРУ" : item.dir === "PUT" ? "↓ ВНИЗ" : "⏸ БЕЗ ВХОДУ";
         return `
           <div class="hist-item">
             <div class="hist-left">
@@ -599,7 +689,7 @@
         const priceText = last ? last.close.toFixed(last.close < 10 ? 4 : 2) : "—";
         const body = state.candles.length
           ? `<canvas id="chartCanvas"></canvas>`
-          : `<div class="ind-box"><div class="muted">${state.sourceLabel}</div></div>`;
+          : `<div class="ind-box"><div class="muted">${state.sourceLabel}. Для сигналу натисніть «Підготувати» та «Отримати сигнал».</div></div>`;
         tabPanel.innerHTML = `
           <div class="chart-wrap">
             <div class="chart-meta">
@@ -695,6 +785,14 @@
       else if (tg?.expand) tg.expand();
     };
 
+    document.getElementById("retryBtn").onclick = async () => {
+      setConnection("warn", "Повторна синхронізація...");
+      await syncBinanceCatalog();
+      render();
+      await loadCandles();
+      renderTabPanel();
+    };
+
     expSelect.onchange = async () => {
       await loadCandles();
       renderTabPanel();
@@ -704,32 +802,40 @@
       detectMarketSession();
       await loadCandles();
       state.prepared = true;
-      signalBtn.disabled = state.candles.length === 0;
+      signalBtn.disabled = false;
       renderTabPanel();
       signalResult.innerHTML = `🛠 Підготовлено: <b>${state.asset}</b> (${expSelect.value}) · ${state.sourceLabel}.`;
     };
 
     signalBtn.onclick = () => {
-      if (!state.prepared || !state.candles.length) return;
-      const closes = state.candles.map(c => c.close);
-      const rsi = calcRSI(closes);
-      const ema = calcEMA(closes, 20);
-      const last = closes[closes.length - 1];
-      const diffPct = Math.abs((last - ema) / ema) * 100;
+      if (!state.prepared) return;
 
       let dir, verdict, conf;
-      if (last > ema && rsi < 72) {
-        dir = "CALL";
-        conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
-        verdict = `<span class="ok">↑ CALL (ВГОРУ)</span> · ${conf}%`;
-      } else if (last < ema && rsi > 28) {
-        dir = "PUT";
-        conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
-        verdict = `<span class="bad">↓ PUT (ВНИЗ)</span> · ${conf}%`;
+      if (state.candles.length) {
+        const closes = state.candles.map(c => c.close);
+        const rsi = calcRSI(closes);
+        const ema = calcEMA(closes, 20);
+        const last = closes[closes.length - 1];
+        const diffPct = Math.abs((last - ema) / ema) * 100;
+
+        if (last > ema && rsi < 72) {
+          dir = "CALL";
+          conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
+          verdict = `<span class="ok">↑ ВГОРУ (CALL)</span> · ${conf}%`;
+        } else if (last < ema && rsi > 28) {
+          dir = "PUT";
+          conf = Math.min(93, Math.max(68, Math.round(72 + diffPct * 12)));
+          verdict = `<span class="bad">↓ ВНИЗ (PUT)</span> · ${conf}%`;
+        } else {
+          dir = "WAIT";
+          conf = Math.max(40, Math.round(100 - Math.abs(50 - rsi)));
+          verdict = `<span class="warn">⏸ БЕЗ ВХОДУ</span> · ${conf}% (RSI ${rsi.toFixed(0)})`;
+        }
       } else {
+        // Для валют / акцій / сировини / OTC без живого стріму даємо чіткий статус-орієнтир
         dir = "WAIT";
-        conf = Math.max(40, Math.round(100 - Math.abs(50 - rsi)));
-        verdict = `<span class="warn">⏸ NO TRADE</span> · ${conf}%`;
+        conf = 50;
+        verdict = `<span class="warn">⏸ БЕЗ ЖИВОГО СТРІМУ</span> · потрібен біржовий графік`;
       }
 
       signalResult.innerHTML = `<b>${state.asset}</b> · ${expSelect.value}<br>${verdict}<br><span class="muted">${state.sourceLabel}</span>`;
@@ -756,6 +862,7 @@
 
     (async () => {
       detectMarketSession();
+      await syncBinanceCatalog();
       render();
       await loadCandles();
       renderTabPanel();
