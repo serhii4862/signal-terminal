@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v4.1</title>
+  <title>Signal Terminal · v4.2</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -182,6 +182,10 @@
           <label>Ключ Gemini API</label>
           <input type="text" id="geminiKeyInput" placeholder="Вставте Gemini API Key" />
         </div>
+        <div class="field">
+          <label>Ключ Twelve Data (Валюти / Сировини / Акції)</label>
+          <input type="text" id="tdKeyInput" placeholder="Вставте API Key з twelvedata.com" />
+        </div>
         <button class="btn-primary" id="saveKeysBtn">Зберегти ключі і оновити</button>
         <div id="saveKeysStatusText" style="margin-top:8px;font-size:12px;color:#93a6d6;"></div>
       </section>
@@ -223,20 +227,73 @@
       return storage.get(k) || "";
     }
 
-    const BINANCE_MAP = { "Bitcoin": "BTCUSDT", "Ethereum": "ETHUSDT", "Solana": "SOLUSDT" };
+    const BINANCE_MAP = {
+      "Bitcoin": "BTCUSDT", "Ethereum": "ETHUSDT", "Solana": "SOLUSDT",
+      "Cardano": "ADAUSDT", "Avalanche": "AVAXUSDT", "Chainlink": "LINKUSDT",
+      "Polkadot": "DOTUSDT", "Dogecoin": "DOGEUSDT", "XRP": "XRPUSDT", "BNB": "BNBUSDT"
+    };
+
+    const TWELVE_DATA_MAP = {
+      "EUR/USD": "EUR/USD", "GBP/USD": "GBP/USD", "USD/JPY": "USD/JPY",
+      "USD/CHF": "USD/CHF", "AUD/USD": "AUD/USD", "USD/CAD": "USD/CAD",
+      "NZD/USD": "NZD/USD", "AUD/NZD": "AUD/NZD", "EUR/GBP": "EUR/GBP",
+      "EUR/JPY": "EUR/JPY", "GBP/JPY": "GBP/JPY",
+      "Gold (XAU/USD)": "XAU/USD", "Silver (XAG/USD)": "XAG/USD",
+      "WTI Crude Oil": "WTI/USD", "Brent Crude Oil": "BRENT/USD", "Natural Gas": "NG/USD",
+      "Apple": "AAPL", "Microsoft": "MSFT", "Tesla": "TSLA",
+      "NVIDIA": "NVDA", "Amazon": "AMZN", "JPMorgan Chase & Co": "JPM", "Pfizer Inc": "PFE"
+    };
+
     const GROUPS = {
-      otc: { label: "OTC (PO)", payout: "92%", items: ["Авто зі скріншота", "EUR/USD OTC", "AUD/NZD OTC", "GBP/USD OTC"] },
-      crypto: { label: "Крипта", payout: "Spot", items: Object.keys(BINANCE_MAP) }
+      forex: {
+        label: "Валюта",
+        payout: "FX",
+        items: ["EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD", "AUD/NZD", "EUR/GBP", "EUR/JPY", "GBP/JPY"]
+      },
+      crypto: {
+        label: "Крипта",
+        payout: "Spot",
+        items: Object.keys(BINANCE_MAP)
+      },
+      otc: {
+        label: "ОТC",
+        payout: "92%",
+        items: ["Авто зі скріншота", "Bitcoin OTC", "Ethereum OTC", "Solana OTC", "Cardano OTC", "Avalanche OTC", "Chainlink OTC", "Polkadot OTC", "Dogecoin OTC", "Apple OTC", "Tesla OTC"]
+      },
+      fx_otc: {
+        label: "Валюта ОТC",
+        payout: "92%",
+        items: ["EUR/USD OTC", "GBP/USD OTC", "USD/JPY OTC", "AUD/NZD OTC", "AUD/CAD OTC", "AUD/CHF OTC", "AUD/CNY OTC", "CHF/JPY OTC", "EUR/GBP OTC", "EUR/JPY OTC", "EUR/CHF OTC", "GBP/JPY OTC", "USD/CHF OTC"]
+      },
+      commodities: {
+        label: "Сировини",
+        payout: "CMD",
+        items: ["Gold (XAU/USD)", "Silver (XAG/USD)", "WTI Crude Oil", "Brent Crude Oil", "Natural Gas"]
+      },
+      stocks: {
+        label: "Акції",
+        payout: "EQ",
+        items: ["Apple", "Microsoft", "Tesla", "NVIDIA", "Amazon", "JPMorgan Chase & Co", "Pfizer Inc"]
+      }
     };
 
     const state = {
-      cat: "otc", asset: "Авто зі скріншота", tab: "screenshot",
-      prepared: false, candles: [], isLive: false,
-      geminiKey: loadKey("GEMINI_API_KEY"), img: null, history: []
+      cat: "forex",
+      asset: GROUPS.forex.items[0],
+      tab: "screenshot",
+      prepared: false,
+      candles: [],
+      isLive: false,
+      geminiKey: loadKey("GEMINI_API_KEY"),
+      tdKey: loadKey("TD_API_KEY"),
+      img: null,
+      history: []
     };
 
     const geminiKeyInput = document.getElementById("geminiKeyInput");
+    const tdKeyInput = document.getElementById("tdKeyInput");
     geminiKeyInput.value = state.geminiKey;
+    tdKeyInput.value = state.tdKey;
 
     async function withBtnFeedback(btn, fn, doneText = "✓ Збережено") {
       if (btn.dataset.busy === "1") return;
@@ -251,6 +308,39 @@
       setTimeout(() => { btn.classList.remove("btn-done"); btn.innerHTML = orig; btn.disabled = false; btn.dataset.busy = "0"; }, 2000);
     }
 
+    function toTdInterval(iv) {
+      return ({ "auto": "5min", "1m": "1min", "5m": "5min", "15m": "15min" })[iv] || "5min";
+    }
+
+    async function loadMarketData() {
+      const iv = document.getElementById("expSelect").value;
+      state.candles = [];
+      state.isLive = false;
+
+      if (BINANCE_MAP[state.asset]) {
+        const bIv = iv === "auto" ? "5m" : iv;
+        const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${BINANCE_MAP[state.asset]}&interval=${bIv}&limit=30`);
+        if (!r.ok) throw new Error("Binance HTTP " + r.status);
+        state.candles = await r.json();
+        state.isLive = true;
+        setConn("ok", `Binance Live · ${state.asset}`);
+        return;
+      }
+
+      if (TWELVE_DATA_MAP[state.asset] && state.tdKey) {
+        const tdIv = toTdInterval(iv);
+        const r = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(TWELVE_DATA_MAP[state.asset])}&interval=${tdIv}&outputsize=30&apikey=${encodeURIComponent(state.tdKey)}`);
+        const data = await r.json();
+        if (data.status === "error" || !Array.isArray(data.values)) throw new Error(data.message || "Twelve Data помилка");
+        state.candles = data.values;
+        state.isLive = true;
+        setConn("ok", `Twelve Data Live · ${state.asset}`);
+        return;
+      }
+
+      setConn("warn", `${GROUPS[state.cat].label}: потрібен скріншот або ключ Twelve Data`);
+    }
+
     function renderCatsAndPairs() {
       const catsBar = document.getElementById("catsBar");
       const pairsGrid = document.getElementById("pairsGrid");
@@ -260,7 +350,13 @@
         const b = document.createElement("button");
         b.className = "pill" + (state.cat === k ? " active" : "");
         b.textContent = g.label;
-        b.onclick = () => { state.cat = k; state.asset = g.items[0]; state.prepared = false; renderCatsAndPairs(); renderTab(); };
+        b.onclick = () => {
+          state.cat = k;
+          state.asset = g.items[0];
+          state.prepared = false;
+          renderCatsAndPairs();
+          renderTab();
+        };
         catsBar.appendChild(b);
       });
       const g = GROUPS[state.cat];
@@ -276,13 +372,14 @@
 
     function renderTab() {
       const panel = document.getElementById("tabPanel");
+      const catLabel = GROUPS[state.cat].label;
       if (state.tab === "screenshot") {
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">CTRL + V</div><h3>Встав скріншот графіка</h3><div class="muted">Win+Shift+S → Ctrl+V або клік для файлу</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${catLabel} · CTRL + V</div><h3>Встав скріншот графіка (${state.asset})</h3><div class="muted">Win+Shift+S → Ctrl+V або клік для файлу</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
         document.getElementById("dz").onclick = () => document.getElementById("hiddenFileInput").click();
       } else if (state.tab === "terminal") {
-        panel.innerHTML = `<div class="ind-box"><b>${state.asset}</b> · Live свічок: ${state.candles.length}</div>`;
+        panel.innerHTML = `<div class="ind-box"><b>${catLabel} · ${state.asset}</b> · Live свічок: ${state.candles.length}</div>`;
       } else {
-        panel.innerHTML = `<div class="ind-box"><b>${state.asset}</b> · Режим: ${state.tab}</div>`;
+        panel.innerHTML = `<div class="ind-box"><b>${catLabel} · ${state.asset}</b> · Режим: ${state.tab}</div>`;
       }
     }
 
@@ -309,8 +406,11 @@
     document.getElementById("saveKeysBtn").onclick = function () {
       withBtnFeedback(this, async () => {
         state.geminiKey = geminiKeyInput.value.trim();
+        state.tdKey = tdKeyInput.value.trim();
         saveKey("GEMINI_API_KEY", state.geminiKey);
-        document.getElementById("saveKeysStatusText").textContent = state.geminiKey ? `Збережено (${state.geminiKey.length} симв.)` : "Ключ порожній";
+        saveKey("TD_API_KEY", state.tdKey);
+        document.getElementById("saveKeysStatusText").textContent =
+          `Gemini: ${state.geminiKey ? state.geminiKey.length + " симв." : "порожньо"} · Twelve Data: ${state.tdKey ? state.tdKey.length + " симв." : "порожньо"}`;
       });
     };
 
@@ -322,29 +422,26 @@
 
     document.getElementById("retryBtn").onclick = function () {
       withBtnFeedback(this, async () => {
-        if (BINANCE_MAP[state.asset]) {
-          const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${BINANCE_MAP[state.asset]}&interval=5m&limit=30`);
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          state.candles = await r.json(); state.isLive = true; setConn("ok", "Binance OK");
-        } else {
-          setConn("warn", "Очікується скріншот");
-        }
+        await loadMarketData();
         renderTab();
       }, "✓ Оновлено");
     };
 
     document.getElementById("prepareBtn").onclick = async () => {
       state.prepared = true;
-      document.getElementById("signalBtn").disabled = !state.img && !BINANCE_MAP[state.asset];
-      document.getElementById("signalResult").textContent = `Підготовлено: ${state.asset}`;
+      try { await loadMarketData(); } catch (e) { setConn("err", e.message); }
+      document.getElementById("signalBtn").disabled = !state.img && !state.isLive;
+      document.getElementById("signalResult").textContent = `Підготовлено: ${GROUPS[state.cat].label} · ${state.asset}`;
+      renderTab();
     };
 
     document.getElementById("signalBtn").onclick = async () => {
       const dir = state.img ? "АНАЛІЗ СКРІНШОТА" : "LIVE СИГНАЛ";
       const time = new Date().toLocaleTimeString();
-      state.history.unshift(`${time} · ${state.asset} · ${dir}`);
+      const label = `${GROUPS[state.cat].label} · ${state.asset}`;
+      state.history.unshift(`${time} · ${label} · ${dir}`);
       document.getElementById("historyBox").innerHTML = state.history.map(x => `<div class="list-card">${x}</div>`).join("");
-      document.getElementById("modalBody").innerHTML = `<div><b>${state.asset}</b></div><div class="list-card">${dir} (${time})</div>`;
+      document.getElementById("modalBody").innerHTML = `<div><b>${label}</b></div><div class="list-card">${dir} (${time})</div>`;
       document.getElementById("signalModal").classList.add("open");
     };
 
