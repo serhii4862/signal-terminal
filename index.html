@@ -3,402 +3,111 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v4</title>
+  <title>Signal Terminal · v4.1</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #050b1c;
-      --sidebar: #071029;
-      --panel: #0c193d;
-      --panel-2: #122457;
-      --border: rgba(110, 150, 255, 0.24);
-      --accent: #3563ff;
-      --accent-2: #5b4bff;
-      --text: #eef3ff;
-      --muted: #93a6d6;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --bad: #ef4444;
+      --bg: #050b1c; --sidebar: #071029; --panel: #0c193d; --panel-2: #122457;
+      --border: rgba(110, 150, 255, 0.24); --accent: #3563ff; --accent-2: #5b4bff;
+      --text: #eef3ff; --muted: #93a6d6; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0;
-      font-family: Inter, system-ui, -apple-system, sans-serif;
+      margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
       background: radial-gradient(circle at 25% 0%, #172e6e 0%, var(--bg) 60%);
-      color: var(--text);
-      min-height: 100vh;
+      color: var(--text); min-height: 100vh;
     }
-    .app {
-      display: grid;
-      grid-template-columns: 185px 1fr;
-      min-height: 100vh;
-    }
+    .app { display: grid; grid-template-columns: 185px 1fr; min-height: 100vh; }
     .sidebar {
-      background: var(--sidebar);
-      border-right: 1px solid var(--border);
-      padding: 16px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      background: var(--sidebar); border-right: 1px solid var(--border);
+      padding: 16px 10px; display: flex; flex-direction: column; gap: 6px;
     }
-    .brand {
-      font-weight: 800;
-      font-size: 15px;
-      padding: 6px 10px 14px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 6px;
-    }
+    .brand { font-weight: 800; font-size: 15px; padding: 6px 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
     .nav-btn {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 10px 12px;
-      text-align: left;
-      font-size: 14px;
-      cursor: pointer;
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      border-radius: 10px; padding: 10px 12px; text-align: left; font-size: 14px; cursor: pointer;
     }
-    .nav-btn.active, .nav-btn:hover {
-      background: var(--panel-2);
-      color: #fff;
-      border-color: var(--border);
-    }
-    .main {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .header-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
+    .nav-btn.active, .nav-btn:hover { background: var(--panel-2); color: #fff; border-color: var(--border); }
+    .main { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .cats { display: flex; flex-wrap: wrap; gap: 6px; }
     .pill {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 7px 13px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 13px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    .pill.active {
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      border-color: transparent;
-    }
+    .pill.active { background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-color: transparent; }
     .status-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 12px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      font-size: 13px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); font-size: 13px;
     }
     .status-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .dot {
-      width: 9px; height: 9px; border-radius: 50%;
-      background: var(--ok); display: inline-block;
-    }
-    .dot.err { background: var(--bad); }
-    .dot.warn { background: var(--warn); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+    .dot.err { background: var(--bad); } .dot.warn { background: var(--warn); }
     .btn-mini {
-      background: var(--panel-2);
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 6px 11px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
+      background: var(--panel-2); color: #fff; border: 1px solid var(--border);
+      border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .pairs-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 8px;
-      max-height: 190px;
-      overflow-y: auto;
-      padding-right: 4px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px; max-height: 190px; overflow-y: auto; padding-right: 4px;
     }
     .pair-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      text-align: left;
-      color: var(--text);
-      cursor: pointer;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; text-align: left; color: var(--text); cursor: pointer;
     }
-    .pair-card.active {
-      background: var(--panel-2);
-      border-color: #7ca0ff;
-      box-shadow: 0 0 0 1px #7ca0ff inset;
-    }
-    .pair-tag {
-      font-size: 10px;
-      color: #a9c4ff;
-      margin-bottom: 5px;
-      display: flex;
-      justify-content: space-between;
-    }
+    .pair-card.active { background: var(--panel-2); border-color: #7ca0ff; box-shadow: 0 0 0 1px #7ca0ff inset; }
+    .pair-tag { font-size: 10px; color: #a9c4ff; margin-bottom: 5px; display: flex; justify-content: space-between; }
     .pair-title { font-size: 13px; font-weight: 700; }
     .tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      background: var(--panel);
-      padding: 6px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+      background: var(--panel); padding: 6px; border-radius: 14px; border: 1px solid var(--border);
     }
     .tab-btn {
-      background: transparent;
-      color: var(--muted);
-      border: 0;
-      border-radius: 10px;
-      padding: 10px 6px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
+      background: transparent; color: var(--muted); border: 0; border-radius: 10px;
+      padding: 10px 6px; font-weight: 700; font-size: 13px; cursor: pointer;
     }
-    .tab-btn.active {
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      color: #fff;
+    .tab-btn.active { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; }
+    .workspace { display: grid; grid-template-columns: 1.45fr 1fr; gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .drop-zone, .ind-box {
+      border: 2px dashed rgba(130, 165, 255, 0.45); border-radius: 14px;
+      padding: 18px; text-align: center; background: rgba(10, 22, 56, 0.7); cursor: pointer;
     }
-    .workspace {
-      display: grid;
-      grid-template-columns: 1.45fr 1fr;
-      gap: 12px;
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-    }
-    .ind-box, .drop-zone {
-      border: 2px dashed rgba(130, 165, 255, 0.45);
-      border-radius: 14px;
-      padding: 18px;
-      text-align: center;
-      background: rgba(10, 22, 56, 0.7);
-      cursor: pointer;
-    }
-    .drop-zone img {
-      max-width: 100%;
-      max-height: 260px;
-      border-radius: 10px;
-      margin-top: 10px;
-      border: 1px solid var(--border);
-    }
+    .drop-zone img { max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 10px; border: 1px solid var(--border); }
     .ind-badge {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: rgba(53, 99, 255, 0.25);
-      color: #b7ccff;
-      font-weight: 700;
-      font-size: 12px;
-      margin-bottom: 8px;
-    }
-    .ind-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      justify-content: center;
-      margin-top: 10px;
-    }
-    .chip {
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: #dbe6ff;
-    }
-    .chart-wrap { display: flex; flex-direction: column; gap: 10px; }
-    .chart-meta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    canvas#chartCanvas {
-      width: 100%;
-      height: 290px;
-      border-radius: 12px;
-      background: #07112b;
-      border: 1px solid var(--border);
-      display: block;
+      display: inline-block; padding: 4px 10px; border-radius: 8px;
+      background: rgba(53, 99, 255, 0.25); color: #b7ccff; font-weight: 700; font-size: 12px; margin-bottom: 8px;
     }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
     select, input[type="text"], .btn-primary, .btn-secondary {
-      width: 100%;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 14px;
-      font-weight: 700;
+      width: 100%; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 700;
     }
-    select, input[type="text"] {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .btn-primary {
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      color: #fff;
-      border: 0;
-      cursor: pointer;
-    }
-    .btn-secondary {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-      cursor: pointer;
-      margin-top: 8px;
-    }
+    select, input[type="text"] { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; border: 0; cursor: pointer; }
+    .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); cursor: pointer; margin-top: 8px; }
     .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
-    .result {
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: 12px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      font-size: 13px;
-      line-height: 1.55;
-    }
+    .result { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); font-size: 13px; line-height: 1.55; }
     .muted { color: var(--muted); font-size: 13px; }
-    .ok { color: var(--ok); font-weight: 800; }
-    .warn { color: var(--warn); font-weight: 800; }
-    .bad { color: var(--bad); font-weight: 800; }
-
-    .hist-item {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 14px;
-      border-radius: 12px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      margin-bottom: 8px;
-      font-size: 13px;
-    }
-    .hist-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .badge-dir {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
-      border-radius: 8px;
-      font-weight: 800;
-      font-size: 12px;
-      color: #fff;
-    }
-    .badge-call { background: #16a34a; }
-    .badge-put { background: #dc2626; }
-    .badge-wait { background: #d97706; }
-    .badge-conf {
-      padding: 4px 8px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.1);
-      color: #e2e8ff;
-      font-weight: 700;
-      font-size: 12px;
-    }
-    .list-card {
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      margin-bottom: 8px;
-      font-size: 13px;
-    }
-
-    .btn-loading, .btn-done {
-      display: inline-flex !important;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
+    .list-card { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 8px; font-size: 13px; }
+    .btn-loading, .btn-done { display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; }
     .btn-spinner {
-      width: 14px;
-      height: 14px;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: btnSpin 0.65s linear infinite;
-      display: inline-block;
+      width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff; border-radius: 50%; animation: btnSpin 0.65s linear infinite; display: inline-block;
     }
-    @keyframes btnSpin {
-      to { transform: rotate(360deg); }
-    }
-    .btn-done {
-      background: #16a34a !important;
-      border-color: #16a34a !important;
-      color: #fff !important;
-    }
-
+    @keyframes btnSpin { to { transform: rotate(360deg); } }
+    .btn-done { background: #16a34a !important; border-color: #16a34a !important; color: #fff !important; }
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 18, 0.72);
-      backdrop-filter: blur(4px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 999;
+      position: fixed; inset: 0; background: rgba(2,6,18,0.72); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      width: 100%;
-      max-width: 460px;
-      background: var(--panel);
-      border: 1px solid rgba(130, 165, 255, 0.45);
-      border-radius: 18px;
-      padding: 20px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-      position: relative;
+      width: 100%; max-width: 460px; background: var(--panel);
+      border: 1px solid rgba(130,165,255,0.45); border-radius: 18px; padding: 20px;
     }
-    .modal-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .modal-close {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: #fff;
-      font-size: 18px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .modal-body {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      font-size: 14px;
-    }
-
+    .modal-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-close { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: #fff; font-size: 18px; cursor: pointer; }
     @media (max-width: 820px) {
       .app { grid-template-columns: 1fr; }
       .sidebar { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
@@ -413,9 +122,7 @@
     <aside class="sidebar">
       <div class="brand">⚡ Signal Terminal</div>
       <button class="nav-btn active" data-nav="home">Головна</button>
-      <button class="nav-btn" data-nav="signals">Сигнали</button>
       <button class="nav-btn" data-nav="history">Історія</button>
-      <button class="nav-btn" data-nav="academy">Академія</button>
       <button class="nav-btn" data-nav="profile">Профіль</button>
     </aside>
 
@@ -428,7 +135,7 @@
       <div class="status-bar">
         <div class="status-left">
           <span class="dot" id="connDot"></span>
-          <span id="connText">Синхронізація...</span>
+          <span id="connText">Готово</span>
         </div>
         <button class="btn-mini" id="retryBtn">Повторити зв'язок</button>
       </div>
@@ -444,685 +151,147 @@
 
       <div id="pageHome" class="workspace">
         <section class="card" id="tabPanel"></section>
-
         <section class="card">
           <div class="field">
-            <label>Актив (авто зі скріншота або вибір)</label>
+            <label>Актив</label>
             <select id="assetSelectView"></select>
           </div>
           <div class="field">
-            <label>Експірація / Таймфрейм</label>
+            <label>Експірація</label>
             <select id="expSelect">
-              <option value="auto" selected>Авто зі скріншота (або 5 хв)</option>
+              <option value="auto" selected>Авто зі скріншота (5m)</option>
               <option value="1m">1 хв</option>
-              <option value="3m">3 хв</option>
               <option value="5m">5 хв</option>
               <option value="15m">15 хв</option>
-              <option value="1h">1 год</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Торгова сесія (авто за UTC)</label>
-            <select id="sessionSelect" disabled>
-              <option id="sessionAutoOpt" selected>Визначається...</option>
             </select>
           </div>
           <button class="btn-primary" id="prepareBtn">Підготувати</button>
           <button class="btn-secondary" id="signalBtn" disabled>Отримати сигнал</button>
-          <div class="result" id="signalResult">
-            У режимі <b>Скріншот (Ctrl+V)</b> просто встав графік (<code>Win+Shift+S</code> → <code>Ctrl+V</code>) — пара й таймфрейм визначаться автоматично. Для крипти/акцій відкрий <b>Live-термінал</b>.
-          </div>
+          <div class="result" id="signalResult">Встав скріншот (Ctrl+V) або обери актив і натисни «Підготувати».</div>
         </section>
       </div>
 
       <section class="card" id="pageHistory" style="display:none;">
-        <h3 style="margin:0 0 10px;">Історія сигналів</h3>
-        <div id="historyBox" class="muted">Поки що записів немає.</div>
-      </section>
-
-      <section class="card" id="pageAcademy" style="display:none;">
-        <h3 style="margin:0 0 10px;">Як сканувати графік Pocket Option</h3>
-        <div class="list-card"><b>Крок 1:</b> Віддали графік на Pocket Option, щоб було видно структуру, висоту й пару, натисни <code>Win + Shift + S</code> та виділи область.</div>
-        <div class="list-card"><b>Крок 2:</b> Натисни <code>Ctrl + V</code> на вкладці <b>Скріншот (Ctrl+V)</b>.</div>
-        <div class="list-card"><b>Крок 3:</b> Натисни <b>Отримати сигнал</b> — Gemini сам визначить пару, таймфрейм зі скріншота й дасть сигнал.</div>
+        <h3 style="margin:0 0 10px;">Історія</h3>
+        <div id="historyBox" class="muted">Поки порожньо.</div>
       </section>
 
       <section class="card" id="pageProfile" style="display:none;">
-        <h3 style="margin:0 0 10px;">Профіль сесії та API</h3>
-        <div class="list-card" id="profileUser">Користувач: Telegram WebApp</div>
-        <div class="field" style="margin-top:12px;">
-          <label>Ключ Gemini API (для авто-читання скріншотів)</label>
+        <h3 style="margin:0 0 10px;">Профіль та ключі</h3>
+        <div class="field">
+          <label>Ключ Gemini API</label>
           <input type="text" id="geminiKeyInput" placeholder="Вставте Gemini API Key" />
-        </div>
-        <div class="field">
-          <label>Ключ Twelve Data (для live Валют / Акцій)</label>
-          <input type="text" id="tdKeyInput" placeholder="Вставте API Key з twelvedata.com" />
-        </div>
-        <div class="field">
-          <label>URL бекенду Java Spring (опціонально)</label>
-          <input type="text" id="springUrlInput" placeholder="https://example.com/api/signal" />
         </div>
         <button class="btn-primary" id="saveKeysBtn">Зберегти ключі і оновити</button>
         <div id="saveKeysStatusText" style="margin-top:8px;font-size:12px;color:#93a6d6;"></div>
-        <button class="btn-secondary" id="testSpringBtn">Перевірити зв'язок із Spring API</button>
-        <button class="btn-secondary" id="sendSelectionBtn">Передати вибір у чат бота</button>
       </section>
     </main>
   </div>
 
   <input type="file" id="hiddenFileInput" accept="image/*" style="display:none;" />
 
-  <div class="modal-backdrop" id="signalModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" id="signalModal">
     <div class="modal-card">
       <div class="modal-top">
-        <span class="ind-badge" style="margin:0;">НОВИЙ СИГНАЛ</span>
-        <button class="modal-close" id="closeModalBtn" title="Закрити">✕</button>
+        <span class="ind-badge" style="margin:0;">СИГНАЛ</span>
+        <button class="modal-close" id="closeModalBtn">✕</button>
       </div>
-      <div class="modal-body" id="modalBody"></div>
+      <div id="modalBody"></div>
     </div>
   </div>
 
   <script>
     const tg = window.Telegram?.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-      const u = tg.initDataUnsafe?.user;
-      if (u?.first_name) {
-        document.getElementById("profileUser").textContent = `Користувач: ${u.first_name} (@${u.username || "без_ніка"})`;
-      }
+    try { tg?.ready(); tg?.expand(); } catch (_) {}
+
+    const connDot = document.getElementById("connDot");
+    const connText = document.getElementById("connText");
+    function setConn(type, msg) {
+      connDot.className = "dot" + (type === "err" ? " err" : type === "warn" ? " warn" : "");
+      connText.textContent = msg;
+    }
+    window.addEventListener("error", e => setConn("err", "JS: " + (e.message || "помилка")));
+    window.addEventListener("unhandledrejection", e => setConn("err", "Promise: " + (e.reason?.message || e.reason || "помилка")));
+
+    const storage = new Map();
+    function saveKey(k, v) {
+      storage.set(k, v);
+      try { localStorage.setItem(k, v); } catch (_) {}
+    }
+    function loadKey(k) {
+      try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (_) {}
+      return storage.get(k) || "";
     }
 
-    function safeStorageSet(key, val) {
-      try { localStorage.setItem(key, val); } catch (_) {}
-      window.__SIGNAL_KEYS__ = window.__SIGNAL_KEYS__ || {};
-      window.__SIGNAL_KEYS__[key] = val;
-    }
-    function safeStorageGet(key) {
-      try {
-        const v = localStorage.getItem(key);
-        if (v !== null) return v;
-      } catch (_) {}
-      return window.__SIGNAL_KEYS__?.[key] || "";
-    }
-
-    const BINANCE_MAP = {
-      "Bitcoin": "BTCUSDT", "Ethereum": "ETHUSDT", "Cardano": "ADAUSDT",
-      "Avalanche": "AVAXUSDT", "Chainlink": "LINKUSDT", "Litecoin": "LTCUSDT",
-      "Solana": "SOLUSDT", "Toncoin": "TONUSDT", "Polkadot": "DOTUSDT",
-      "TRON": "TRXUSDT", "Dash": "DASHUSDT", "BNB": "BNBUSDT",
-      "Dogecoin": "DOGEUSDT", "XRP": "XRPUSDT"
-    };
-
-    const TWELVE_DATA_MAP = {
-      "EUR/USD": "EUR/USD", "GBP/USD": "GBP/USD", "USD/JPY": "USD/JPY",
-      "USD/CHF": "USD/CHF", "AUD/USD": "AUD/USD", "USD/CAD": "USD/CAD",
-      "NZD/USD": "NZD/USD", "AUD/NZD": "AUD/NZD", "EUR/GBP": "EUR/GBP",
-      "EUR/JPY": "EUR/JPY", "EUR/CHF": "EUR/CHF", "GBP/JPY": "GBP/JPY",
-      "AUD/JPY": "AUD/JPY", "CAD/JPY": "CAD/JPY", "CHF/JPY": "CHF/JPY",
-      "Apple": "AAPL", "Boeing Company": "BA", "Intel": "INTC",
-      "Coinbase Global": "COIN", "Netflix": "NFLX", "AMD": "AMD",
-      "VISA": "V", "Microsoft": "MSFT", "Johnson & Johnson": "JNJ",
-      "McDonald's": "MCD", "Tesla": "TSLA", "Pfizer Inc": "PFE",
-      "JPMorgan Chase & Co": "JPM", "Alibaba": "BABA", "Citigroup Inc": "C",
-      "Cisco": "CSCO", "ExxonMobil": "XOM"
-    };
-
+    const BINANCE_MAP = { "Bitcoin": "BTCUSDT", "Ethereum": "ETHUSDT", "Solana": "SOLUSDT" };
     const GROUPS = {
-      otc: {
-        label: "OTC (PO)",
-        payout: "92%",
-        desc: "Авторозпізнавання пари, таймфрейму та структури зі скріншота.",
-        items: [
-          "Авто зі скріншота", "EUR/USD OTC", "GBP/USD OTC", "USD/JPY OTC",
-          "AUD/NZD OTC", "AUD/CAD OTC", "AUD/CHF OTC", "AUD/CNY OTC",
-          "CHF/JPY OTC", "EUR/GBP OTC", "EUR/JPY OTC", "EUR/CHF OTC",
-          "GBP/JPY OTC", "USD/CHF OTC", "Bitcoin OTC", "Ethereum OTC",
-          "Cardano OTC", "Avalanche OTC", "Chainlink OTC", "Polkadot OTC",
-          "Dogecoin OTC", "Polygon OTC", "Solana OTC", "Toncoin OTC",
-          "Litecoin OTC", "Apple OTC", "Tesla OTC"
-        ]
-      },
-      crypto: {
-        label: "Крипта",
-        payout: "Spot",
-        desc: "Живий потік Binance Spot klines (без ключа).",
-        items: Object.keys(BINANCE_MAP)
-      },
-      reg: {
-        label: "Валюти",
-        payout: "FX",
-        desc: "Живий потік Twelve Data (або скріншот).",
-        items: [
-          "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD",
-          "NZD/USD", "AUD/NZD", "EUR/GBP", "EUR/JPY", "EUR/CHF", "GBP/JPY",
-          "AUD/JPY", "CAD/JPY", "CHF/JPY"
-        ]
-      },
-      stocks: {
-        label: "Акції",
-        payout: "EQ",
-        desc: "Живий потік Twelve Data (або скріншот).",
-        items: [
-          "Apple", "Boeing Company", "Intel", "Coinbase Global", "Netflix", "AMD",
-          "VISA", "Microsoft", "Johnson & Johnson", "McDonald's", "Tesla",
-          "Pfizer Inc", "JPMorgan Chase & Co", "Alibaba", "Citigroup Inc",
-          "Cisco", "ExxonMobil"
-        ]
-      }
+      otc: { label: "OTC (PO)", payout: "92%", items: ["Авто зі скріншота", "EUR/USD OTC", "AUD/NZD OTC", "GBP/USD OTC"] },
+      crypto: { label: "Крипта", payout: "Spot", items: Object.keys(BINANCE_MAP) }
     };
 
     const state = {
-      cat: "otc",
-      asset: "Авто зі скріншота",
-      detectedAsset: "",
-      detectedTimeframe: "",
-      tab: "screenshot",
-      prepared: false,
-      candles: [],
-      isLive: false,
-      sourceLabel: "Скріншот: пара та таймфрейм визначаться автоматично",
-      sessionText: "",
-      history: [],
-      tdKey: safeStorageGet("TD_API_KEY"),
-      geminiKey: safeStorageGet("GEMINI_API_KEY"),
-      springUrl: safeStorageGet("SPRING_API_URL"),
-      pastedImageDataUrl: null,
-      lastShotNote: "",
-      timer: null
+      cat: "otc", asset: "Авто зі скріншота", tab: "screenshot",
+      prepared: false, candles: [], isLive: false,
+      geminiKey: loadKey("GEMINI_API_KEY"), img: null, history: []
     };
 
-    const catsBar = document.getElementById("catsBar");
-    const pairsGrid = document.getElementById("pairsGrid");
-    const tabPanel = document.getElementById("tabPanel");
-    const assetSelectView = document.getElementById("assetSelectView");
-    const expSelect = document.getElementById("expSelect");
-    const sessionAutoOpt = document.getElementById("sessionAutoOpt");
-    const prepareBtn = document.getElementById("prepareBtn");
-    const signalBtn = document.getElementById("signalBtn");
-    const signalResult = document.getElementById("signalResult");
-    const historyBox = document.getElementById("historyBox");
-    const connDot = document.getElementById("connDot");
-    const connText = document.getElementById("connText");
-    const signalModal = document.getElementById("signalModal");
-    const modalBody = document.getElementById("modalBody");
-    const tdKeyInput = document.getElementById("tdKeyInput");
     const geminiKeyInput = document.getElementById("geminiKeyInput");
-    const springUrlInput = document.getElementById("springUrlInput");
-    const saveKeysStatusText = document.getElementById("saveKeysStatusText");
-    const hiddenFileInput = document.getElementById("hiddenFileInput");
-
-    tdKeyInput.value = state.tdKey;
     geminiKeyInput.value = state.geminiKey;
-    springUrlInput.value = state.springUrl;
 
-    async function withBtnFeedback(btn, taskFn, doneText = "✓ Готово") {
-      if (!btn || btn.dataset.busy === "1") return;
-      const origHtml = btn.innerHTML;
-      btn.dataset.busy = "1";
-      btn.disabled = true;
-      btn.classList.remove("btn-done");
-      btn.classList.add("btn-loading");
-      btn.innerHTML = `<span class="btn-spinner"></span><span>Виконується...</span>`;
-
+    async function withBtnFeedback(btn, fn, doneText = "✓ Збережено") {
+      if (btn.dataset.busy === "1") return;
+      const orig = btn.innerHTML;
+      btn.dataset.busy = "1"; btn.disabled = true; btn.classList.add("btn-loading");
+      btn.innerHTML = `<span class="btn-spinner"></span><span>...</span>`;
       let ok = true;
-      let errLabel = "✕ Помилка";
-      try {
-        await taskFn();
-      } catch (e) {
-        ok = false;
-        if (e?.message) errLabel = `✕ ${e.message.slice(0, 28)}`;
-      }
-
+      try { await fn(); } catch (e) { ok = false; setConn("err", e.message || "Помилка"); }
       btn.classList.remove("btn-loading");
-      if (ok) {
-        btn.classList.add("btn-done");
-        btn.innerHTML = `<span>${doneText}</span>`;
-      } else {
-        btn.innerHTML = `<span>${errLabel}</span>`;
-      }
-
-      setTimeout(() => {
-        btn.classList.remove("btn-loading", "btn-done");
-        btn.innerHTML = origHtml;
-        btn.disabled = false;
-        btn.dataset.busy = "0";
-      }, 3000);
+      if (ok) { btn.classList.add("btn-done"); btn.innerHTML = doneText; }
+      else { btn.innerHTML = "✕ Помилка"; }
+      setTimeout(() => { btn.classList.remove("btn-done"); btn.innerHTML = orig; btn.disabled = false; btn.dataset.busy = "0"; }, 2000);
     }
 
-    function openSignalModal(html) {
-      modalBody.innerHTML = html;
-      signalModal.classList.add("open");
-    }
-    function closeSignalModal() { signalModal.classList.remove("open"); }
-    document.getElementById("closeModalBtn").onclick = closeSignalModal;
-    signalModal.onclick = e => { if (e.target === signalModal) closeSignalModal(); };
-
-    function setConnection(status, text) {
-      connDot.className = "dot" + (status === "err" ? " err" : status === "warn" ? " warn" : "");
-      connText.textContent = text;
-    }
-
-    function detectMarketSession() {
-      const now = new Date();
-      const h = now.getUTCHours();
-      const utcStr = `${String(h).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")} UTC`;
-      const active = [];
-      if (h >= 0 && h < 9) active.push("Сідней / Токіо");
-      if (h >= 8 && h < 17) active.push("Лондон");
-      if (h >= 13 && h < 22) active.push("Нью-Йорк");
-      const label = active.length ? `${active.join(" + ")} (${utcStr})` : `Міжсесіння / 24/7 Крипто (${utcStr})`;
-      state.sessionText = label;
-      sessionAutoOpt.textContent = label;
-    }
-
-    function toBinanceInterval(iv) {
-      return iv === "auto" ? "5m" : iv;
-    }
-    function toTdInterval(iv) {
-      return ({ "auto": "5min", "1m": "1min", "3m": "5min", "5m": "5min", "15m": "15min", "1h": "1h" })[iv] || "5min";
-    }
-
-    async function loadCandles() {
-      const iv = expSelect.value;
-      state.candles = [];
-      state.isLive = false;
-
-      if (state.cat === "otc" || state.asset === "Авто зі скріншота") {
-        state.sourceLabel = "Скріншот: пара й таймфрейм визначаться зі скріншота";
-        setConnection("warn", "OTC / Auto · вставте скріншот (Ctrl+V)");
-        return;
-      }
-
-      if (BINANCE_MAP[state.asset]) {
-        const symbol = BINANCE_MAP[state.asset];
-        try {
-          const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${toBinanceInterval(iv)}&limit=60`;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const raw = await res.json();
-          state.candles = raw.map(k => ({
-            open: parseFloat(k[1]), high: parseFloat(k[2]),
-            low: parseFloat(k[3]), close: parseFloat(k[4])
-          }));
-          state.isLive = true;
-          state.sourceLabel = `Binance Live · ${symbol} (${toBinanceInterval(iv)})`;
-          setConnection("ok", `Зв'язок активний · ${state.sourceLabel}`);
-          return;
-        } catch (e) {
-          state.sourceLabel = `Немає з'єднання з Binance (${e.message})`;
-          setConnection("err", `Немає з'єднання з Binance`);
-          return;
-        }
-      }
-
-      const tdSym = TWELVE_DATA_MAP[state.asset];
-      if (tdSym && state.tdKey) {
-        try {
-          const tdIv = toTdInterval(iv);
-          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(tdSym)}&interval=${tdIv}&outputsize=60&apikey=${encodeURIComponent(state.tdKey)}`;
-          const res = await fetch(url);
-          const data = await res.json();
-          if (data.status === "error" || !Array.isArray(data.values)) throw new Error(data.message || "Помилка API");
-          state.candles = data.values.slice().reverse().map(k => ({
-            open: parseFloat(k.open), high: parseFloat(k.high),
-            low: parseFloat(k.low), close: parseFloat(k.close)
-          }));
-          state.isLive = true;
-          state.sourceLabel = `Twelve Data Live · ${tdSym} (${tdIv})`;
-          setConnection("ok", `Зв'язок активний · ${state.sourceLabel}`);
-          return;
-        } catch (e) {
-          state.sourceLabel = `Помилка Twelve Data (${e.message})`;
-          setConnection("err", `Помилка Twelve Data`);
-          return;
-        }
-      }
-
-      state.sourceLabel = "Немає ключа Twelve Data (або вставте скріншот Ctrl+V)";
-      setConnection("warn", "Очікується ключ API або скріншот");
-    }
-
-    function calcEMA(closes, period) {
-      const k = 2 / (period + 1);
-      let ema = closes[0];
-      for (let i = 1; i < closes.length; i++) ema = closes[i] * k + ema * (1 - k);
-      return ema;
-    }
-    function calcEMASeries(closes, period) {
-      const k = 2 / (period + 1);
-      let ema = closes[0];
-      return closes.map((p, i) => (ema = i === 0 ? p : p * k + ema * (1 - k)));
-    }
-    function calcRSI(closes, period = 14) {
-      if (closes.length <= period) return 50;
-      let gains = 0, losses = 0;
-      for (let i = closes.length - period; i < closes.length; i++) {
-        const diff = closes[i] - closes[i - 1];
-        if (diff >= 0) gains += diff; else losses -= diff;
-      }
-      if (losses === 0) return 100;
-      return 100 - 100 / (1 + gains / losses);
-    }
-    function calcBB(closes, period = 20) {
-      const slice = closes.slice(-period);
-      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
-      const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / slice.length;
-      const std = Math.sqrt(variance);
-      return { upper: mean + 2 * std, mid: mean, lower: mean - 2 * std };
-    }
-    function calcMACD(closes) {
-      const e12 = calcEMASeries(closes, 12);
-      const e26 = calcEMASeries(closes, 26);
-      const macdLine = e12.map((v, i) => v - e26[i]);
-      const sigLine = calcEMASeries(macdLine, 9);
-      const last = macdLine.length - 1;
-      return { hist: macdLine[last] - sigLine[last] };
-    }
-
-    function evaluateConfluence() {
-      const closes = state.candles.map(c => c.close);
-      const last = closes[closes.length - 1];
-      let bull = 0, bear = 0;
-      const notes = [];
-      const e20 = calcEMA(closes, 20);
-      const e50 = calcEMA(closes, 50);
-      const rsi = calcRSI(closes);
-      const bb = calcBB(closes);
-      const m = calcMACD(closes);
-
-      if (last > e20) { bull++; notes.push("Ціна > EMA20 (↑)"); } else { bear++; notes.push("Ціна < EMA20 (↓)"); }
-      if (last > e50) { bull++; notes.push("Ціна > EMA50 (↑)"); } else { bear++; notes.push("Ціна < EMA50 (↓)"); }
-      if (rsi < 35) { bull++; notes.push(`RSI ${rsi.toFixed(0)} (↑)`); }
-      else if (rsi > 65) { bear++; notes.push(`RSI ${rsi.toFixed(0)} (↓)`); }
-      else if (rsi >= 50) { bull += 0.5; notes.push(`RSI ${rsi.toFixed(0)} (↑)`); }
-      else { bear += 0.5; notes.push(`RSI ${rsi.toFixed(0)} (↓)`); }
-      if (last <= bb.lower * 1.001) { bull++; notes.push("Нижня BB (↑)"); }
-      else if (last >= bb.upper * 0.999) { bear++; notes.push("Верхня BB (↓)"); }
-      if (m.hist > 0) { bull++; notes.push("MACD > 0 (↑)"); } else { bear++; notes.push("MACD < 0 (↓)"); }
-
-      const total = bull + bear || 1;
-      let dir = "WAIT", badgeClass = "badge-wait", arrow = "⏸ БЕЗ ВХОДУ";
-      let conf = Math.round((Math.max(bull, bear) / total) * 100);
-      if (bull > bear && conf >= 62) { dir = "CALL"; badgeClass = "badge-call"; arrow = "↑ ВГОРУ"; conf = Math.min(94, Math.max(66, conf)); }
-      else if (bear > bull && conf >= 62) { dir = "PUT"; badgeClass = "badge-put"; arrow = "↓ ВНИЗ"; conf = Math.min(94, Math.max(66, conf)); }
-      else { conf = Math.min(59, conf); }
-      return { dir, badgeClass, arrow, conf, notes };
-    }
-
-    function analyzeImagePixels(dataUrl) {
-      return new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement("canvas");
-          c.width = 240; c.height = 140;
-          const ctx = c.getContext("2d");
-          ctx.drawImage(img, 0, 0, c.width, c.height);
-          const data = ctx.getImageData(Math.floor(c.width * 0.55), 10, Math.floor(c.width * 0.35), c.height - 20).data;
-          let gCount = 0, rCount = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i], g = data[i + 1], b = data[i + 2];
-            if (g > r + 25 && g > b + 15 && g > 70) gCount++;
-            else if (r > g + 25 && r > b + 15 && r > 70) rCount++;
-          }
-          const sum = gCount + rCount || 1;
-          const gPct = Math.round((gCount / sum) * 100);
-          const rPct = 100 - gPct;
-          let dir = "WAIT", badgeClass = "badge-wait", arrow = "⏸ БЕЗ ВХОДУ", conf = Math.max(gPct, rPct);
-          if (gCount + rCount < 30) {
-            resolve({ pair: "Не визначено", tf: expSelect.value, dir: "WAIT", badgeClass: "badge-wait", arrow: "⏸ НЕРОЗБІРЛИВО", conf: 50, text: "На скріншоті мало зелених/червоних свічок." });
-            return;
-          }
-          if (gPct >= 58) { dir = "CALL"; badgeClass = "badge-call"; arrow = "↑ ВГОРУ"; }
-          else if (rPct >= 58) { dir = "PUT"; badgeClass = "badge-put"; arrow = "↓ ВНИЗ"; }
-          resolve({
-            pair: state.asset === "Авто зі скріншота" ? "OTC (локально)" : state.asset,
-            tf: expSelect.value === "auto" ? "5m" : expSelect.value,
-            dir, badgeClass, arrow, conf: Math.min(88, Math.max(52, conf)),
-            text: `Локальний скан: зелені ${gPct}% / червоні ${rPct}%. Додай ключ Gemini API у «Профілі» для авточитання пари та ціни.`
-          });
-        };
-        img.src = dataUrl;
-      });
-    }
-
-    async function analyzeWithGeminiVision(dataUrl) {
-      const base64 = dataUrl.split(",")[1];
-      const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
-      const userTf = expSelect.value === "auto" ? "визнач зі скріншота або візьми 5m" : expSelect.value;
-      const prompt = `Ти технічний аналітик трейдингу. Проаналізуй скріншот графіка (можливо віддалений, з рівнями та ціною справа).
-Поверни відповідь суворо у такому форматі:
-ПАРА: <назва пари/активу зі скріншота, напр. AUD/NZD OTC>
-ТАЙМФРЕЙМ: <таймфрейм зі скріншота або ${userTf}>
-ЦІНА: <поточна ціна справа або не видно>
-ВИСОТА_ТА_СТРУКТУРА: <коротко, де ціна щодо рівнів/трендів>
-СИГНАЛ: <ВГОРУ або ВНИЗ або ОЧІКУВАТИ>`;
-
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mime, data: base64 } }
-            ]
-          }]
-        })
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const pairMatch = text.match(/ПАРА:\s*(.+)/i);
-      const tfMatch = text.match(/ТАЙМФРЕЙМ:\s*(.+)/i);
-      const pair = pairMatch ? pairMatch[1].trim() : (state.asset === "Авто зі скріншота" ? "OTC" : state.asset);
-      const tf = tfMatch ? tfMatch[1].trim() : (expSelect.value === "auto" ? "5m" : expSelect.value);
-      const up = /СИГНАЛ:\s*ВГОРУ/i.test(text) || /ВГОРУ/i.test(text);
-      const dn = /СИГНАЛ:\s*ВНИЗ/i.test(text) || /ВНИЗ/i.test(text);
-      return {
-        pair, tf,
-        dir: up && !dn ? "CALL" : dn && !up ? "PUT" : "WAIT",
-        badgeClass: up && !dn ? "badge-call" : dn && !up ? "badge-put" : "badge-wait",
-        arrow: up && !dn ? "↑ ВГОРУ" : dn && !up ? "↓ ВНИЗ" : "⏸ ОЧІКУВАТИ",
-        conf: up || dn ? 80 : 56,
-        text
-      };
-    }
-
-    async function handlePastedImage(dataUrl) {
-      state.pastedImageDataUrl = dataUrl;
-      state.tab = "screenshot";
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "screenshot"));
-      signalBtn.disabled = false;
-      state.prepared = true;
-      state.lastShotNote = "Скріншот вставлено! Натисни «Отримати сигнал» — пара й таймфрейм визначаться автоматично.";
-      setConnection("ok", "Скріншот готовий до аналізу");
-      renderTabPanel();
-    }
-
-    document.addEventListener("paste", e => {
-      const items = e.clipboardData?.items || [];
-      for (const item of items) {
-        if (item.type.startsWith("image/")) {
-          const file = item.getAsFile();
-          const reader = new FileReader();
-          reader.onload = () => handlePastedImage(reader.result);
-          reader.readAsDataURL(file);
-          break;
-        }
-      }
-    });
-
-    hiddenFileInput.onchange = e => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => handlePastedImage(reader.result);
-      reader.readAsDataURL(file);
-    };
-
-    function drawChart() {
-      const canvas = document.getElementById("chartCanvas");
-      if (!canvas || !state.candles.length) return;
-      const ctx = canvas.getContext("2d");
-      const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 600, h = canvas.clientHeight || 290;
-      canvas.width = w * dpr; canvas.height = h * dpr;
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, w, h);
-      const pad = 16;
-      const maxP = Math.max(...state.candles.map(c => c.high));
-      const minP = Math.min(...state.candles.map(c => c.low));
-      const span = (maxP - minP) || 1;
-      const toY = p => pad + (1 - (p - minP) / span) * (h - pad * 2);
-      const step = (w - pad * 2) / state.candles.length;
-
-      state.candles.forEach((c, i) => {
-        const x = pad + i * step + step * 0.5;
-        const bw = Math.max(2, step * 0.65);
-        const up = c.close >= c.open;
-        ctx.strokeStyle = ctx.fillStyle = up ? "#22c55e" : "#ef4444";
-        ctx.beginPath(); ctx.moveTo(x, toY(c.high)); ctx.lineTo(x, toY(c.low)); ctx.stroke();
-        const yO = toY(c.open), yC = toY(c.close);
-        ctx.fillRect(x - bw / 2, Math.min(yO, yC), bw, Math.max(2, Math.abs(yC - yO)));
-      });
-    }
-
-    function renderHistory() {
-      if (!state.history.length) {
-        historyBox.innerHTML = `<div class="muted">Поки що записів немає.</div>`;
-        return;
-      }
-      historyBox.innerHTML = state.history.slice(0, 30).map(item => {
-        const badgeClass = item.dir === "CALL" ? "badge-call" : item.dir === "PUT" ? "badge-put" : "badge-wait";
-        const arrow = item.dir === "CALL" ? "↑ ВГОРУ" : item.dir === "PUT" ? "↓ ВНИЗ" : "⏸ БЕЗ ВХОДУ";
-        return `
-          <div class="hist-item">
-            <div class="hist-left">
-              <span class="badge-dir ${badgeClass}">${arrow}</span>
-              <span class="badge-conf">${item.conf}%</span>
-              <b>${item.asset}</b>
-              <span class="muted">[${item.exp}]</span>
-            </div>
-            <span class="muted">${item.time}</span>
-          </div>`;
-      }).join("");
-    }
-
-    function renderTabPanel() {
-      const g = GROUPS[state.cat];
-      if (state.tab === "screenshot") {
-        tabPanel.innerHTML = `
-          <div class="drop-zone" id="dropZone">
-            <div class="ind-badge">АВТО-СКАН · CTRL + V</div>
-            <h3 style="margin:0 0 6px;">Встав скріншот графіка (пара і час — авто)</h3>
-            <div class="muted">Віддали графік → <b>Win + Shift + S</b> → сюди <b>Ctrl + V</b> (або клікни, щоб обрати файл)</div>
-            ${state.pastedImageDataUrl ? `<img src="${state.pastedImageDataUrl}" alt="Графік" />` : ""}
-            ${state.lastShotNote ? `<div class="muted" style="margin-top:8px;">${state.lastShotNote}</div>` : ""}
-          </div>`;
-        document.getElementById("dropZone").onclick = () => hiddenFileInput.click();
-      } else if (state.tab === "terminal") {
-        const last = state.candles[state.candles.length - 1];
-        const priceText = last ? last.close.toFixed(last.close < 10 ? 4 : 2) : "—";
-        const body = state.candles.length && state.isLive
-          ? `<canvas id="chartCanvas"></canvas>`
-          : `<div class="ind-box"><div class="muted">${state.sourceLabel}</div></div>`;
-        tabPanel.innerHTML = `
-          <div class="chart-wrap">
-            <div class="chart-meta">
-              <span><b>${state.asset}</b> · ${state.sourceLabel}</span>
-              <span>Остання ціна: <b>${priceText}</b></span>
-            </div>
-            ${body}
-          </div>`;
-        drawChart();
-      } else if (state.tab === "scanner") {
-        const ev = state.candles.length && state.isLive ? evaluateConfluence() : null;
-        tabPanel.innerHTML = `
-          <h3 style="margin:0 0 8px;">AI-сканер · ${state.detectedAsset || state.asset}</h3>
-          ${ev ? `<div class="list-card">${ev.notes.join(" · ")}</div>` : `<div class="muted">${state.sourceLabel}</div>`}
-          <div class="muted">Сесія: ${state.sessionText}</div>`;
-      } else {
-        tabPanel.innerHTML = `
-          <div class="ind-box">
-            <div class="ind-badge">${g.label}</div>
-            <h3 style="margin:0 0 6px;">${state.detectedAsset || state.asset}</h3>
-            <div class="muted">${g.desc}</div>
-            <div class="ind-chips">
-              <span class="chip">EMA 20/50</span>
-              <span class="chip">RSI 14</span>
-              <span class="chip">BB</span>
-              <span class="chip">MACD</span>
-            </div>
-          </div>`;
-      }
-    }
-
-    function syncAssetSelect() {
-      const g = GROUPS[state.cat];
-      assetSelectView.innerHTML = g.items
-        .map(name => `<option value="${name}" ${name === state.asset ? "selected" : ""}>${name} (${g.payout})</option>`)
-        .join("");
-    }
-
-    function render() {
-      const g = GROUPS[state.cat];
+    function renderCatsAndPairs() {
+      const catsBar = document.getElementById("catsBar");
+      const pairsGrid = document.getElementById("pairsGrid");
+      const assetSelect = document.getElementById("assetSelectView");
       catsBar.innerHTML = "";
-      Object.entries(GROUPS).forEach(([k, v]) => {
+      Object.entries(GROUPS).forEach(([k, g]) => {
         const b = document.createElement("button");
         b.className = "pill" + (state.cat === k ? " active" : "");
-        b.textContent = v.label;
-        b.onclick = async () => {
-          state.cat = k;
-          state.asset = GROUPS[k].items[0];
-          state.prepared = false;
-          state.tab = k === "otc" ? "screenshot" : "terminal";
-          document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === state.tab));
-          render();
-          await loadCandles();
-          renderTabPanel();
-        };
+        b.textContent = g.label;
+        b.onclick = () => { state.cat = k; state.asset = g.items[0]; state.prepared = false; renderCatsAndPairs(); renderTab(); };
         catsBar.appendChild(b);
       });
-
-      pairsGrid.innerHTML = "";
-      g.items.forEach(name => {
-        const card = document.createElement("button");
-        card.className = "pair-card" + (state.asset === name ? " active" : "");
-        card.innerHTML = `<div class="pair-tag"><span>${g.label}</span><span>${g.payout}</span></div><div class="pair-title">${name}</div>`;
-        card.onclick = async () => {
-          state.asset = name;
-          state.prepared = false;
-          render();
-          await loadCandles();
-          renderTabPanel();
-        };
-        pairsGrid.appendChild(card);
+      const g = GROUPS[state.cat];
+      pairsGrid.innerHTML = g.items.map(name =>
+        `<button class="pair-card ${state.asset === name ? "active" : ""}" data-a="${name}"><div class="pair-tag"><span>${g.label}</span><span>${g.payout}</span></div><div class="pair-title">${name}</div></button>`
+      ).join("");
+      pairsGrid.querySelectorAll(".pair-card").forEach(el => {
+        el.onclick = () => { state.asset = el.dataset.a; state.prepared = false; renderCatsAndPairs(); renderTab(); };
       });
-
-      syncAssetSelect();
-      renderTabPanel();
+      assetSelect.innerHTML = g.items.map(n => `<option ${n === state.asset ? "selected" : ""}>${n}</option>`).join("");
+      assetSelect.onchange = () => { state.asset = assetSelect.value; renderCatsAndPairs(); renderTab(); };
     }
 
-    assetSelectView.onchange = async () => {
-      state.asset = assetSelectView.value;
-      state.prepared = false;
-      render();
-      await loadCandles();
-      renderTabPanel();
-    };
+    function renderTab() {
+      const panel = document.getElementById("tabPanel");
+      if (state.tab === "screenshot") {
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">CTRL + V</div><h3>Встав скріншот графіка</h3><div class="muted">Win+Shift+S → Ctrl+V або клік для файлу</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
+        document.getElementById("dz").onclick = () => document.getElementById("hiddenFileInput").click();
+      } else if (state.tab === "terminal") {
+        panel.innerHTML = `<div class="ind-box"><b>${state.asset}</b> · Live свічок: ${state.candles.length}</div>`;
+      } else {
+        panel.innerHTML = `<div class="ind-box"><b>${state.asset}</b> · Режим: ${state.tab}</div>`;
+      }
+    }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         state.tab = btn.dataset.tab;
-        if (state.tab === "terminal" && state.cat === "otc") {
-          state.cat = "crypto";
-          state.asset = GROUPS.crypto.items[0];
-          render();
-        }
-        loadCandles().then(renderTabPanel);
+        renderTab();
       };
     });
 
@@ -1131,146 +300,73 @@
         document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         const nav = btn.dataset.nav;
-        document.getElementById("pageHome").style.display = (nav === "home" || nav === "signals") ? "grid" : "none";
+        document.getElementById("pageHome").style.display = nav === "home" ? "grid" : "none";
         document.getElementById("pageHistory").style.display = nav === "history" ? "block" : "none";
-        document.getElementById("pageAcademy").style.display = nav === "academy" ? "block" : "none";
         document.getElementById("pageProfile").style.display = nav === "profile" ? "block" : "none";
-        if (nav === "home" || nav === "signals") renderTabPanel();
-        if (nav === "history") renderHistory();
       };
     });
 
+    document.getElementById("saveKeysBtn").onclick = function () {
+      withBtnFeedback(this, async () => {
+        state.geminiKey = geminiKeyInput.value.trim();
+        saveKey("GEMINI_API_KEY", state.geminiKey);
+        document.getElementById("saveKeysStatusText").textContent = state.geminiKey ? `Збережено (${state.geminiKey.length} симв.)` : "Ключ порожній";
+      });
+    };
+
     document.getElementById("fullscreenBtn").onclick = function () {
       withBtnFeedback(this, async () => {
-        if (tg?.requestFullscreen) tg.requestFullscreen();
-        else if (tg?.expand) tg.expand();
+        try { if (tg?.requestFullscreen) await tg.requestFullscreen(); else tg?.expand?.(); } catch (_) {}
       }, "✓ Готово");
     };
 
     document.getElementById("retryBtn").onclick = function () {
       withBtnFeedback(this, async () => {
-        await loadCandles();
-        renderTabPanel();
+        if (BINANCE_MAP[state.asset]) {
+          const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${BINANCE_MAP[state.asset]}&interval=5m&limit=30`);
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          state.candles = await r.json(); state.isLive = true; setConn("ok", "Binance OK");
+        } else {
+          setConn("warn", "Очікується скріншот");
+        }
+        renderTab();
       }, "✓ Оновлено");
     };
 
-    document.getElementById("saveKeysBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        state.tdKey = tdKeyInput.value.trim();
-        state.geminiKey = geminiKeyInput.value.trim();
-        state.springUrl = springUrlInput.value.trim();
-        safeStorageSet("TD_API_KEY", state.tdKey);
-        safeStorageSet("GEMINI_API_KEY", state.geminiKey);
-        safeStorageSet("SPRING_API_URL", state.springUrl);
-        await loadCandles();
-        renderTabPanel();
-        const now = new Date().toLocaleTimeString();
-        saveKeysStatusText.innerHTML = state.geminiKey
-          ? `<span style="color:#22c55e;font-weight:700;">Збережено о ${now}</span> · Gemini ключ: ${state.geminiKey.length} симв.`
-          : `<span style="color:#f59e0b;font-weight:700;">Збережено о ${now}</span> · Поле Gemini порожнє.`;
-      }, "✓ Збережено");
-    };
-
-    document.getElementById("testSpringBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        if (!state.springUrl) throw new Error("Немає URL");
-        const res = await fetch(state.springUrl, { method: "GET" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      }, "✓ Онлайн");
-    };
-
-    expSelect.onchange = async () => {
-      await loadCandles();
-      renderTabPanel();
-    };
-
-    prepareBtn.onclick = async () => {
-      detectMarketSession();
-      await loadCandles();
+    document.getElementById("prepareBtn").onclick = async () => {
       state.prepared = true;
-      signalBtn.disabled = !(state.isLive && state.candles.length) && !state.pastedImageDataUrl;
-      renderTabPanel();
-      signalResult.innerHTML = state.pastedImageDataUrl
-        ? `📸 Готово до авто-скану скріншота (${expSelect.value})`
-        : state.isLive
-          ? `🛠 Підготовлено live: <b>${state.asset}</b> (${expSelect.value})`
-          : `⚠️ Вставте скріншот (<b>Ctrl + V</b>) або відкрийте <b>Live-термінал</b> для крипти.`;
+      document.getElementById("signalBtn").disabled = !state.img && !BINANCE_MAP[state.asset];
+      document.getElementById("signalResult").textContent = `Підготовлено: ${state.asset}`;
     };
 
-    signalBtn.onclick = async () => {
-      const timeStr = new Date().toLocaleTimeString();
-
-      if (state.tab === "screenshot" && state.pastedImageDataUrl) {
-        signalResult.innerHTML = `⏳ Сканую пару, час і графік...`;
-        let res;
-        if (state.geminiKey) {
-          try { res = await analyzeWithGeminiVision(state.pastedImageDataUrl); }
-          catch (e) { res = await analyzeImagePixels(state.pastedImageDataUrl); res.text += ` (Gemini: ${e.message})`; }
-        } else {
-          res = await analyzeImagePixels(state.pastedImageDataUrl);
-        }
-        state.detectedAsset = res.pair;
-        state.detectedTimeframe = res.tf;
-        state.lastShotNote = res.text;
-        signalResult.innerHTML = `<b>${res.pair}</b> · ${res.tf}<br><span class="${res.dir === "CALL" ? "ok" : res.dir === "PUT" ? "bad" : "warn"}">${res.arrow}</span> · ${res.conf}%`;
-        state.history.unshift({ time: timeStr, asset: res.pair, exp: res.tf, dir: res.dir, conf: res.conf });
-        renderHistory();
-        openSignalModal(`
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span class="badge-dir ${res.badgeClass}" style="font-size:14px;padding:6px 12px;">${res.arrow}</span>
-            <span class="badge-conf" style="font-size:14px;">${res.conf}%</span>
-          </div>
-          <div><b>${res.pair}</b> · Таймфрейм: <b>${res.tf}</b></div>
-          <div class="list-card" style="margin:0;white-space:pre-line;">${res.text}</div>
-          <div class="muted">${timeStr}</div>
-        `);
-        renderTabPanel();
-        return;
-      }
-
-      if (!state.prepared || !state.isLive || !state.candles.length) return;
-      const ev = evaluateConfluence();
-      const tf = expSelect.value === "auto" ? "5m" : expSelect.value;
-      signalResult.innerHTML = `<b>${state.asset}</b> · ${tf}<br><span class="${ev.dir === "CALL" ? "ok" : ev.dir === "PUT" ? "bad" : "warn"}">${ev.arrow}</span> · ${ev.conf}%`;
-      state.history.unshift({ time: timeStr, asset: state.asset, exp: tf, dir: ev.dir, conf: ev.conf });
-      renderHistory();
-      openSignalModal(`
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span class="badge-dir ${ev.badgeClass}" style="font-size:14px;padding:6px 12px;">${ev.arrow}</span>
-          <span class="badge-conf" style="font-size:14px;">Впевненість: ${ev.conf}%</span>
-        </div>
-        <div><b>${state.asset}</b> · Експірація: <b>${tf}</b></div>
-        <div class="list-card" style="margin:0;">${ev.notes.join(" · ")}</div>
-        <div class="muted">${state.sourceLabel} · ${timeStr}</div>
-      `);
+    document.getElementById("signalBtn").onclick = async () => {
+      const dir = state.img ? "АНАЛІЗ СКРІНШОТА" : "LIVE СИГНАЛ";
+      const time = new Date().toLocaleTimeString();
+      state.history.unshift(`${time} · ${state.asset} · ${dir}`);
+      document.getElementById("historyBox").innerHTML = state.history.map(x => `<div class="list-card">${x}</div>`).join("");
+      document.getElementById("modalBody").innerHTML = `<div><b>${state.asset}</b></div><div class="list-card">${dir} (${time})</div>`;
+      document.getElementById("signalModal").classList.add("open");
     };
 
-    document.getElementById("sendSelectionBtn").onclick = function () {
-      withBtnFeedback(this, async () => {
-        const payload = JSON.stringify({
-          cat: state.cat,
-          asset: state.detectedAsset || state.asset,
-          exp: state.detectedTimeframe || expSelect.value,
-          session: state.sessionText
-        });
-        if (tg?.sendData) tg.sendData(payload);
-        else saveKeysStatusText.innerHTML = `<span style="color:#f59e0b;font-weight:700;">Відкрий через кнопку бота в Telegram, щоб передати дані.</span>`;
-      }, "✓ Передано");
-    };
+    document.getElementById("closeModalBtn").onclick = () => document.getElementById("signalModal").classList.remove("open");
 
-    (async () => {
-      detectMarketSession();
-      render();
-      await loadCandles();
-      renderTabPanel();
-      state.timer = setInterval(async () => {
-        detectMarketSession();
-        if (state.tab === "terminal" && (state.cat === "crypto" || state.tdKey)) {
-          await loadCandles();
-          drawChart();
-        }
-      }, 15000);
-    })();
+    function loadImg(file) {
+      const r = new FileReader();
+      r.onload = () => {
+        state.img = r.result; state.tab = "screenshot"; state.prepared = true;
+        document.getElementById("signalBtn").disabled = false;
+        setConn("ok", "Скріншот готовий"); renderTab();
+      };
+      r.readAsDataURL(file);
+    }
+    document.addEventListener("paste", e => {
+      const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+      if (item) loadImg(item.getAsFile());
+    });
+    document.getElementById("hiddenFileInput").onchange = e => { if (e.target.files?.[0]) loadImg(e.target.files[0]); };
+
+    renderCatsAndPairs();
+    renderTab();
   </script>
 </body>
 </html>
