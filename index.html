@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v5.7</title>
+  <title>Signal Terminal · v5.8</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -69,7 +69,7 @@
 <body>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Signal Terminal · v5.7</div>
+      <div class="brand">Signal Terminal · v5.8</div>
       <button class="nav-btn active" data-nav="home">Головна</button>
       <button class="nav-btn" data-nav="history">Історія</button>
       <button class="nav-btn" data-nav="profile">Профіль</button>
@@ -134,7 +134,18 @@
 
     const getK = k => { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } };
     const setK = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
-    const esc = s => String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+    const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+
+    function normalizeDirection(raw, reasonText = "") {
+      const s = `${raw ?? ""} ${reasonText ?? ""}`.toUpperCase();
+      if (s.includes("ВГОРУ") || s.includes("UP") || s.includes("CALL") || s.includes("BUY") || s.includes("ВИСХІД")) {
+        return "ВГОРУ";
+      }
+      if (s.includes("ВНИЗ") || s.includes("DOWN") || s.includes("PUT") || s.includes("SELL") || s.includes("НИЗХІД") || s.includes("ПАДІНН")) {
+        return "ВНИЗ";
+      }
+      return "ОЧІКУВАТИ";
+    }
 
     const GROUPS = {
       forex:{row:"market",label:"Валюти",payout:"FX",provider:"twelvedata",items:["EUR/AUD","EUR/CHF","CHF/JPY","AUD/JPY","GBP/CAD","GBP/CHF","CAD/JPY","GBP/AUD","EUR/USD","USD/CAD","GBP/USD","AUD/CAD","USD/JPY","EUR/GBP","GBP/JPY","AUD/USD","EUR/JPY","AUD/CHF","USD/CHF","NZD/JPY","USD/MXN","USD/TRY","EUR/TRY","EUR/HUF","GBP/NZD","NZD/USD","EUR/NZD","UAH/USD","LBP/USD","BHD/CNY","CHF/NOK","MAD/USD","USD/ARS","CAD/CHF","OMR/CNY","CAD/CNY"]},
@@ -172,7 +183,7 @@
     }
 
     function renderUI(){
-      const g = GROUPS[state.cat];
+      const g = GROUPS[state.cat] || GROUPS.crypto;
       const rm = document.getElementById("catsRowMarket"), ro = document.getElementById("catsRowOtc");
       rm.innerHTML = ""; ro.innerHTML = "";
       Object.entries(GROUPS).forEach(([k,grp])=>{
@@ -250,12 +261,15 @@
         if(r.ok){
           const txt = (j?.candidates?.[0]?.content?.parts?.[0]?.text||"").replace(/```json|```/gi,"").trim();
           const match = txt.match(/\{[\s\S]*\}/);
-          if(match){
-            const p = JSON.parse(match[0]);
-            const raw = String(p.direction||"").toUpperCase();
-            const dir = raw.includes("ВГОРУ")||raw.includes("UP")?"ВГОРУ":(raw.includes("ВНИЗ")||raw.includes("DOWN")?"ВНИЗ":"ОЧІКУВАТИ");
-            return {pair:String(p.pair||fallbackPair),minutes:manualMins||(parseInt(p.minutes,10)||5),confidence:Math.max(35,Math.min(96,parseInt(p.confidence,10)||72)),reason:String(p.reason||"Аналіз скріншота"),model:m};
-          }
+          let p = {};
+          if(match){ try { p = JSON.parse(match[0]); } catch (_) {} }
+          const reason = String(p.reason || txt || "Аналіз скріншота").trim();
+          const rawDir = p.direction ?? p.signal ?? p.verdict ?? p.action ?? p.trend ?? "";
+          const dir = normalizeDirection(rawDir, reason);
+          const mins = manualMins || Math.max(1, Math.min(30, parseInt(p.minutes, 10) || 5));
+          const conf = Math.max(35, Math.min(96, parseInt(p.confidence, 10) || 72));
+          const pair = String(p.pair || fallbackPair || "Актив").trim() || "Актив";
+          return {pair, minutes: mins, direction: dir, confidence: conf, reason, model: m};
         }
         lastErr = j?.error?.message || lastErr;
       }
@@ -263,9 +277,15 @@
     }
 
     function openModal(d){
-      const cls = d.direction==="ВГОРУ"?"up":d.direction==="ВНИЗ"?"down":"wait";
-      const arw = d.direction==="ВГОРУ"?"▲":d.direction==="ВНИЗ"?"▼":"◆";
-      document.getElementById("modalBody").innerHTML = `<div class="verdict ${cls}">${arw} ${esc(d.direction)}</div><div class="meta-grid"><div class="meta-box"><div class="meta-label">Пара</div><div class="meta-val">${esc(d.pair)}</div></div><div class="meta-box"><div class="meta-label">Час</div><div class="meta-val">${esc(d.minutes)} хв</div></div><div class="meta-box"><div class="meta-label">Впевненість</div><div class="meta-val">${esc(d.confidence)}%</div></div></div><div class="list-card">${esc(d.note)}\n${esc(d.source)}</div>`;
+      const dir = normalizeDirection(d?.direction, d?.note);
+      const cls = dir==="ВГОРУ"?"up":dir==="ВНИЗ"?"down":"wait";
+      const arw = dir==="ВГОРУ"?"▲":dir==="ВНИЗ"?"▼":"◆";
+      const pair = String(d?.pair || state.asset || "Актив");
+      const minutes = Number.isFinite(Number(d?.minutes)) ? Number(d.minutes) : 5;
+      const confidence = Number.isFinite(Number(d?.confidence)) ? Number(d.confidence) : 0;
+      const note = String(d?.note || "Дані аналізу відсутні.");
+      const source = String(d?.source || "Signal Terminal");
+      document.getElementById("modalBody").innerHTML = `<div class="verdict ${cls}">${arw} ${esc(dir)}</div><div class="meta-grid"><div class="meta-box"><div class="meta-label">Пара</div><div class="meta-val">${esc(pair)}</div></div><div class="meta-box"><div class="meta-label">Час</div><div class="meta-val">${esc(minutes)} хв</div></div><div class="meta-box"><div class="meta-label">Впевненість</div><div class="meta-val">${esc(confidence)}%</div></div></div><div class="list-card">${esc(note)}\n${esc(source)}</div>`;
       document.getElementById("signalModal").classList.add("open");
     }
 
@@ -289,7 +309,7 @@
     document.getElementById("prepareBtn").onclick=async()=>{await checkAccess();document.getElementById("signalResult").textContent=state.reason;};
     document.getElementById("closeModalBtn").onclick=()=>document.getElementById("signalModal").classList.remove("open");
     document.getElementById("signalBtn").onclick=async()=>{
-      const g=GROUPS[state.cat], expV=document.getElementById("expSelect").value, manualMins=expV==="auto"?null:minsFromExp(expV);
+      const g=GROUPS[state.cat] || GROUPS.crypto, expV=document.getElementById("expSelect").value, manualMins=expV==="auto"?null:minsFromExp(expV);
       try{
         let payload;
         if(state.tab==="screenshot"||g.provider==="otc"){
