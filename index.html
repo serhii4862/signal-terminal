@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v5.4</title>
+  <title>Signal Terminal · v5.5</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -114,7 +114,7 @@
 <body>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Signal Terminal · v5.4</div>
+      <div class="brand">Signal Terminal · v5.5</div>
       <button class="nav-btn active" data-nav="home">Головна</button>
       <button class="nav-btn" data-nav="history">Історія</button>
       <button class="nav-btn" data-nav="profile">Профіль</button>
@@ -176,7 +176,7 @@
       <section class="card" id="pageProfile" style="display:none;">
         <h3 style="margin:0 0 10px;">Профіль та ключі</h3>
         <div class="field">
-          <label>Ключ Gemini API (аналіз скріншотів + пояснення індикаторів)</label>
+          <label>Ключ Gemini API (аналіз скріншотів)</label>
           <input type="text" id="geminiKeyInput" placeholder="Вставте Gemini API Key" />
         </div>
         <div class="field">
@@ -290,9 +290,9 @@
     };
 
     const state = {
-      cat: "commodities", asset: COMMODITIES_ITEMS[0], tab: "scanner",
+      cat: "crypto", asset: "Bitcoin", tab: "scanner",
       hasChartAccess: false, accessReason: "Немає доступу до графіка",
-      candles: [], indicators: null,
+      indicators: null,
       geminiKey: loadKey("GEMINI_API_KEY"), tdKey: loadKey("TD_API_KEY"),
       img: null, history: []
     };
@@ -306,21 +306,53 @@
       return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     }
 
+    function calcRsi14(closes) {
+      if (closes.length < 15) return null;
+      let gains = 0, losses = 0;
+      for (let i = closes.length - 14; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses += Math.abs(diff);
+      }
+      if (losses === 0) return 100;
+      const rs = (gains / 14) / (losses / 14);
+      return 100 - (100 / (1 + rs));
+    }
+
     function calcIndicators(closes) {
-      if (!Array.isArray(closes) || closes.length < 14) return null;
+      if (!Array.isArray(closes) || closes.length < 15) return null;
       const last = closes[closes.length - 1];
+      const prev = closes[closes.length - 2];
       const sma14 = closes.slice(-14).reduce((a, b) => a + b, 0) / 14;
-      const prev = closes[closes.length - 2] || last;
+      const rsi14 = calcRsi14(closes);
       const diffPct = ((last - sma14) / sma14) * 100;
-      const dir = last > sma14 && last >= prev ? "ВГОРУ" : (last < sma14 && last <= prev ? "ВНИЗ" : "ОЧІКУВАТИ");
-      return { last: last.toFixed(4), sma14: sma14.toFixed(4), diffPct: diffPct.toFixed(2), dir };
+
+      let dir = "ОЧІКУВАТИ";
+      if (last > sma14 && rsi14 !== null && rsi14 < 72 && last >= prev) dir = "ВГОРУ";
+      else if (last < sma14 && rsi14 !== null && rsi14 > 28 && last <= prev) dir = "ВНИЗ";
+
+      return {
+        last: last.toFixed(4),
+        sma14: sma14.toFixed(4),
+        rsi14: rsi14 !== null ? rsi14.toFixed(1) : "—",
+        diffPct: diffPct.toFixed(2),
+        dir
+      };
+    }
+
+    function toBinanceInterval(iv) {
+      return ({ "auto": "5m", "1m": "1m", "5m": "5m", "15m": "15m" })[iv] || "5m";
+    }
+
+    function toTdInterval(iv) {
+      return ({ "auto": "5min", "1m": "1min", "5m": "5min", "15m": "15min" })[iv] || "5min";
     }
 
     async function checkChartAccess() {
-      const g = GROUPS[state.cat] || GROUPS.commodities;
+      const g = GROUPS[state.cat] || GROUPS.crypto;
       state.hasChartAccess = false;
-      state.candles = [];
       state.indicators = null;
+      const exp = document.getElementById("expSelect").value;
 
       if (g.provider === "otc") {
         state.accessReason = "OTC · Без біржового API (потрібен скріншот)";
@@ -343,14 +375,14 @@
         try {
           const ctrl = new AbortController();
           const t = setTimeout(() => ctrl.abort(), 5000);
-          const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=5m&limit=30`, { signal: ctrl.signal });
+          const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${toBinanceInterval(exp)}&limit=30`, { signal: ctrl.signal });
           clearTimeout(t);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const rows = await res.json();
-          if (!Array.isArray(rows) || rows.length < 14) throw new Error("Недостатньо свічок");
-          const closes = rows.map(r => Number(r[4]));
-          state.candles = rows;
-          state.indicators = calcIndicators(closes);
+          const closes = Array.isArray(rows) ? rows.map(r => Number(r[4])).filter(n => !Number.isNaN(n)) : [];
+          const ind = calcIndicators(closes);
+          if (!ind) throw new Error("Недостатньо свічок");
+          state.indicators = ind;
           state.hasChartAccess = true;
           state.accessReason = `Готово · Binance (${sym})`;
           setConn("ok", state.accessReason);
@@ -365,7 +397,7 @@
 
       const tdSym = TD_SYMBOLS[state.asset];
       if (!state.tdKey) {
-        state.accessReason = `Немає доступу до графіка ${state.asset} (не вказано ключ Twelve Data)`;
+        state.accessReason = `Немає доступу до ${state.asset} (не вказано ключ Twelve Data)`;
         setConn("err", state.accessReason);
         updateSignalBtn();
         renderTab();
@@ -378,19 +410,19 @@
         renderTab();
         return;
       }
+
       setConn("warn", `Перевірка графіка ${tdSym} у Twelve Data...`);
       try {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 5000);
-        const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(tdSym)}&interval=5min&outputsize=30&apikey=${encodeURIComponent(state.tdKey)}`, { signal: ctrl.signal });
+        const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(tdSym)}&interval=${toTdInterval(exp)}&outputsize=30&apikey=${encodeURIComponent(state.tdKey)}`, { signal: ctrl.signal });
         clearTimeout(t);
         const data = await res.json();
-        if (!res.ok || data?.status === "error" || !Array.isArray(data?.values) || data.values.length < 14) {
-          throw new Error(data?.message || "Немає даних");
-        }
-        const closes = data.values.slice().reverse().map(v => Number(v.close));
-        state.candles = data.values;
-        state.indicators = calcIndicators(closes);
+        if (!res.ok || data?.status === "error" || !Array.isArray(data?.values)) throw new Error(data?.message || "Немає даних");
+        const closes = data.values.slice().reverse().map(v => Number(v.close)).filter(n => !Number.isNaN(n));
+        const ind = calcIndicators(closes);
+        if (!ind) throw new Error("Недостатньо свічок");
+        state.indicators = ind;
         state.hasChartAccess = true;
         state.accessReason = `Готово · Twelve Data (${tdSym})`;
         setConn("ok", state.accessReason);
@@ -403,13 +435,10 @@
     }
 
     function updateSignalBtn() {
-      const g = GROUPS[state.cat] || GROUPS.commodities;
+      const g = GROUPS[state.cat] || GROUPS.crypto;
       const btn = document.getElementById("signalBtn");
-      if (state.tab === "screenshot" || g.provider === "otc") {
-        btn.disabled = !state.img;
-      } else {
-        btn.disabled = !state.hasChartAccess;
-      }
+      if (state.tab === "screenshot" || g.provider === "otc") btn.disabled = !state.img;
+      else btn.disabled = !state.hasChartAccess;
     }
 
     function renderCatsAndPairs() {
@@ -434,7 +463,7 @@
         (g.row === "otc" ? rowOtc : rowMarket).appendChild(b);
       });
 
-      const g = GROUPS[state.cat] || GROUPS.commodities;
+      const g = GROUPS[state.cat] || GROUPS.crypto;
       pairsGrid.innerHTML = g.items.map(name =>
         `<button class="pair-card ${state.asset === name ? "active" : ""}" data-a="${escAttr(name)}"><div class="pair-tag"><span>${g.label}</span><span>${g.payout}</span></div><div class="pair-title">${escAttr(name)}</div></button>`
       ).join("");
@@ -447,21 +476,21 @@
 
     function renderTab() {
       const panel = document.getElementById("tabPanel");
-      const g = GROUPS[state.cat] || GROUPS.commodities;
+      const g = GROUPS[state.cat] || GROUPS.crypto;
 
       if (state.tab === "screenshot") {
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${g.label} · СКРІНШОТ (100% РЕЖИМ)</div><h3>Встав фото/скріншот (${escAttr(state.asset)})</h3><div class="muted">Ctrl+V або клік для файлу. Працює для валют, крипти, сировини, акцій і OTC.</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${g.label} · СКРІНШОТ</div><h3>Встав фото/скріншот (${escAttr(state.asset)})</h3><div class="muted">Ctrl+V або клік для файлу. Працює для валют, крипти, сировини, акцій і OTC.</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
         document.getElementById("dz").onclick = () => document.getElementById("hiddenFileInput").click();
         return;
       }
 
       if (!state.hasChartAccess) {
-        panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${escAttr(state.asset)}</h3><div class="muted">${escAttr(state.accessReason)}</div><div class="muted" style="margin-top:8px;">Для аналізу цього активу зараз перейди на вкладку <b>Скріншот (Ctrl+V)</b>.</div></div>`;
+        panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${escAttr(state.asset)}</h3><div class="muted">${escAttr(state.accessReason)}</div><div class="muted" style="margin-top:8px;">Перейди на <b>Скріншот (Ctrl+V)</b> або додай ключ Twelve Data у Профілі.</div></div>`;
         return;
       }
 
       const ind = state.indicators;
-      panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${escAttr(state.accessReason)}</div><h3>${escAttr(state.asset)} · ${state.tab === "indicators" ? "Індикатори" : "ШІ-сканер біржі"}</h3><div class="muted">Остання ціна: <b>${ind.last}</b> · SMA14: <b>${ind.sma14}</b> · Відхилення: <b>${ind.diffPct}%</b> · Імпульс: <b>${ind.dir}</b></div></div>`;
+      panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${escAttr(state.accessReason)}</div><h3>${escAttr(state.asset)} · ${state.tab === "indicators" ? "Індикатори" : "ШІ-сканер біржі"}</h3><div class="muted">Ціна: <b>${ind.last}</b> · SMA14: <b>${ind.sma14}</b> (${ind.diffPct}%) · RSI14: <b>${ind.rsi14}</b> · Сигнал: <b>${ind.dir}</b></div></div>`;
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -499,13 +528,14 @@
     };
 
     document.getElementById("retryBtn").onclick = () => checkChartAccess();
+    document.getElementById("expSelect").onchange = () => checkChartAccess();
     document.getElementById("prepareBtn").onclick = async () => {
       await checkChartAccess();
       document.getElementById("signalResult").textContent = state.accessReason;
     };
 
     document.getElementById("signalBtn").onclick = async () => {
-      const g = GROUPS[state.cat] || GROUPS.commodities;
+      const g = GROUPS[state.cat] || GROUPS.crypto;
       const time = new Date().toLocaleTimeString();
       const label = `${g.label} · ${state.asset}`;
       let details = "";
@@ -527,10 +557,10 @@
       } else {
         if (!state.hasChartAccess || !state.indicators) return;
         const ind = state.indicators;
-        details = `${state.accessReason}\nЦіна: ${ind.last} | SMA14: ${ind.sma14} (${ind.diffPct}%)\nСигнал за індикаторами: ${ind.dir}`;
+        details = `Напрямок: ${ind.dir}\nЦіна: ${ind.last} · SMA14: ${ind.sma14} (${ind.diffPct}%)\nRSI14: ${ind.rsi14}\nДжерело: ${state.accessReason}`;
       }
 
-      state.history.unshift(`${time} · ${label}`);
+      state.history.unshift(`${time} · ${label} · ${details.split("\n")[0]}`);
       document.getElementById("historyBox").innerHTML = state.history.map(x => `<div class="list-card">${escAttr(x)}</div>`).join("");
       document.getElementById("modalBody").innerHTML = `<div><b>${escAttr(label)}</b></div><div class="list-card">${escAttr(details)}</div>`;
       document.getElementById("signalModal").classList.add("open");
