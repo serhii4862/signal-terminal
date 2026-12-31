@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v5.8</title>
+  <title>Signal Terminal · v5.9</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -59,7 +59,7 @@
     .verdict.up{background:rgba(34,197,94,.18);color:#4ade80;border:1px solid rgba(34,197,94,.55)}
     .verdict.down{background:rgba(239,68,68,.18);color:#f87171;border:1px solid rgba(239,68,68,.55)}
     .verdict.wait{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.55)}
-    .meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+    .meta-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
     .meta-box{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px}
     .meta-label{font-size:10px;color:var(--muted);text-transform:uppercase}
     .meta-val{font-size:14px;font-weight:800;margin-top:3px}
@@ -69,7 +69,7 @@
 <body>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Signal Terminal · v5.8</div>
+      <div class="brand">Signal Terminal · v5.9</div>
       <button class="nav-btn active" data-nav="home">Головна</button>
       <button class="nav-btn" data-nav="history">Історія</button>
       <button class="nav-btn" data-nav="profile">Профіль</button>
@@ -147,6 +147,20 @@
       return "ОЧІКУВАТИ";
     }
 
+    function normalizeTimeframe(raw, mins = 5) {
+      const s = String(raw ?? "").toUpperCase().replace(/\s+/g, "");
+      if (["M1", "1M", "1MIN"].includes(s)) return "M1";
+      if (["M2", "2M", "2MIN"].includes(s)) return "M2";
+      if (["M3", "3M", "3MIN"].includes(s)) return "M3";
+      if (["M5", "5M", "5MIN"].includes(s)) return "M5";
+      if (["M15", "15M", "15MIN"].includes(s)) return "M15";
+      if (mins === 1) return "M1";
+      if (mins === 2) return "M2";
+      if (mins === 3) return "M3";
+      if (mins === 15) return "M15";
+      return "M5";
+    }
+
     const GROUPS = {
       forex:{row:"market",label:"Валюти",payout:"FX",provider:"twelvedata",items:["EUR/AUD","EUR/CHF","CHF/JPY","AUD/JPY","GBP/CAD","GBP/CHF","CAD/JPY","GBP/AUD","EUR/USD","USD/CAD","GBP/USD","AUD/CAD","USD/JPY","EUR/GBP","GBP/JPY","AUD/USD","EUR/JPY","AUD/CHF","USD/CHF","NZD/JPY","USD/MXN","USD/TRY","EUR/TRY","EUR/HUF","GBP/NZD","NZD/USD","EUR/NZD","UAH/USD","LBP/USD","BHD/CNY","CHF/NOK","MAD/USD","USD/ARS","CAD/CHF","OMR/CNY","CAD/CNY"]},
       crypto:{row:"market",label:"Криптовалюти",payout:"Spot",provider:"binance",items:["Chainlink","Bitcoin","BTC/JPY","BTC/GBP","BCH/JPY","BCH/GBP","BCH/EUR","DASH"]},
@@ -171,10 +185,11 @@
       let g=0,l=0; for(let i=closes.length-14;i<closes.length;i++){const d=closes[i]-closes[i-1]; if(d>=0)g+=d; else l-=d;}
       const rsi = l===0?100:100-(100/(1+(g/14)/(l/14)));
       const diff = Math.abs((last-sma)/sma)*100;
+      const tfScale = mins <= 2 ? 0.85 : (mins >= 15 ? 1.15 : 1.0);
       let dir="ОЧІКУВАТИ", conf=50;
-      if(last>sma && rsi<72 && last>=prev){dir="ВГОРУ";conf=Math.min(92,Math.round(62+diff*18+(rsi<60?7:0)));}
-      else if(last<sma && rsi>28 && last<=prev){dir="ВНИЗ";conf=Math.min(92,Math.round(62+diff*18+(rsi>40?7:0)));}
-      return {dir,conf,mins,last:last.toFixed(4),sma:sma.toFixed(4),rsi:rsi.toFixed(1)};
+      if(last>sma && rsi<72 && last>=prev){dir="ВГОРУ";conf=Math.min(92,Math.round((62+diff*18+(rsi<60?7:0))*tfScale));}
+      else if(last<sma && rsi>28 && last<=prev){dir="ВНИЗ";conf=Math.min(92,Math.round((62+diff*18+(rsi>40?7:0))*tfScale));}
+      return {dir,conf,mins,timeframe:normalizeTimeframe("",mins),last:last.toFixed(4),sma:sma.toFixed(4),rsi:rsi.toFixed(1)};
     }
 
     function updateSignalBtn(){
@@ -201,12 +216,12 @@
 
       const panel = document.getElementById("tabPanel");
       if(state.tab==="screenshot"){
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · СКРІНШОТ</div><h3>Встав фото/скріншот (Ctrl+V)</h3><div class="muted">AI визначить пару, хвилини та напрямок.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · СКРІНШОТ (M1/M2/M3/M5/M15)</div><h3>Встав фото/скріншот (Ctrl+V)</h3><div class="muted">AI зчитає пару, таймфрейм свічок (наприклад M5), експірацію та напрямок.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
         document.getElementById("dz").onclick = ()=>document.getElementById("hiddenFileInput").click();
       } else if(!state.hasAccess){
         panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${esc(state.asset)}</h3><div class="muted">${esc(state.reason)}</div></div>`;
       } else {
-        panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${esc(state.reason)}</div><h3>${esc(state.asset)} · ${state.ind.mins} хв</h3><div class="muted">Ціна: <b>${state.ind.last}</b> · SMA14: <b>${state.ind.sma}</b> · RSI14: <b>${state.ind.rsi}</b> · <b>${state.ind.conf}%</b></div></div>`;
+        panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${esc(state.reason)}</div><h3>${esc(state.asset)} · ${esc(state.ind.timeframe)} (${state.ind.mins} хв)</h3><div class="muted">Ціна: <b>${state.ind.last}</b> · SMA14: <b>${state.ind.sma}</b> · RSI14: <b>${state.ind.rsi}</b> · <b>${state.ind.conf}%</b></div></div>`;
       }
       updateSignalBtn();
     }
@@ -224,11 +239,12 @@
         setConn("","Перевірка "+sym+"...");
         try{
           const iv = mins<=1?"1m":mins<=3?"3m":mins<=5?"5m":"15m";
+          const note = mins===2?" (Binance 3m як наближення до M2)":"";
           const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${iv}&limit=30`);
           const rows = await r.json();
           const ind = calcInd(rows.map(x=>Number(x[4])), mins);
           if(!ind) throw new Error("Мало свічок");
-          state.ind=ind; state.hasAccess=true; state.reason=`Готово · Binance (${sym})`; setConn("ok",state.reason);
+          state.ind=ind; state.hasAccess=true; state.reason=`Готово · Binance (${sym})${note}`; setConn("ok",state.reason);
         }catch(e){state.reason=`Немає доступу до ${state.asset} (${e.message})`;setConn("err",state.reason);}
         renderUI(); return;
       }
@@ -249,7 +265,11 @@
       if(!state.geminiKey) throw new Error("Додай ключ Gemini API у Профілі.");
       const base64 = dataUrl.split(",")[1];
       const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
-      const prompt = `Проаналізуй скріншот графіка. ${manualMins?`Експірація: ${manualMins} хв.`:`Підбери експірацію в хвилинах (1,2,3,5,15).`} Поверни ТІЛЬКИ JSON: {"pair":"${fallbackPair}","minutes":5,"direction":"ВГОРУ або ВНИЗ або ОЧІКУВАТИ","confidence":75,"reason":"коротко"}`;
+      const prompt = `Проаналізуй скріншот торгового графіка.
+1) Знайди таймфрейм свічок (наприклад M1, M2, M3, M5, M15 — зверни увагу на підпис біля синьої лінії або таймера закриття свічки).
+2) Оцінюй імпульс та розмір свічок САМЕ з урахуванням того, за скільки хвилин закривається одна свіча (M5 важить сильніше за шум M1/M2).
+3) ${manualMins?`Користувач задав експірацію: ${manualMins} хв.`:`Підбери експірацію в хвилинах (1,2,3,5,15) під таймфрейм свічок.`}
+Поверни ТІЛЬКИ JSON: {"pair":"${fallbackPair}","timeframe":"M5","minutes":5,"direction":"ВГОРУ або ВНИЗ або ОЧІКУВАТИ","confidence":75,"reason":"коротко"}`;
       const models = ["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-flash-latest"];
       let lastErr = "Помилка Gemini";
       for(const m of models){
@@ -267,9 +287,10 @@
           const rawDir = p.direction ?? p.signal ?? p.verdict ?? p.action ?? p.trend ?? "";
           const dir = normalizeDirection(rawDir, reason);
           const mins = manualMins || Math.max(1, Math.min(30, parseInt(p.minutes, 10) || 5));
+          const timeframe = normalizeTimeframe(p.timeframe, mins);
           const conf = Math.max(35, Math.min(96, parseInt(p.confidence, 10) || 72));
           const pair = String(p.pair || fallbackPair || "Актив").trim() || "Актив";
-          return {pair, minutes: mins, direction: dir, confidence: conf, reason, model: m};
+          return {pair, timeframe, minutes: mins, direction: dir, confidence: conf, reason, model: m};
         }
         lastErr = j?.error?.message || lastErr;
       }
@@ -281,11 +302,12 @@
       const cls = dir==="ВГОРУ"?"up":dir==="ВНИЗ"?"down":"wait";
       const arw = dir==="ВГОРУ"?"▲":dir==="ВНИЗ"?"▼":"◆";
       const pair = String(d?.pair || state.asset || "Актив");
-      const minutes = Number.isFinite(Number(d?.minutes)) ? Number(d.minutes) : 5;
+      const mins = Number.isFinite(Number(d?.minutes)) ? Number(d.minutes) : 5;
+      const timeframe = normalizeTimeframe(d?.timeframe, mins);
       const confidence = Number.isFinite(Number(d?.confidence)) ? Number(d.confidence) : 0;
       const note = String(d?.note || "Дані аналізу відсутні.");
       const source = String(d?.source || "Signal Terminal");
-      document.getElementById("modalBody").innerHTML = `<div class="verdict ${cls}">${arw} ${esc(dir)}</div><div class="meta-grid"><div class="meta-box"><div class="meta-label">Пара</div><div class="meta-val">${esc(pair)}</div></div><div class="meta-box"><div class="meta-label">Час</div><div class="meta-val">${esc(minutes)} хв</div></div><div class="meta-box"><div class="meta-label">Впевненість</div><div class="meta-val">${esc(confidence)}%</div></div></div><div class="list-card">${esc(note)}\n${esc(source)}</div>`;
+      document.getElementById("modalBody").innerHTML = `<div class="verdict ${cls}">${arw} ${esc(dir)}</div><div class="meta-grid"><div class="meta-box"><div class="meta-label">Пара</div><div class="meta-val">${esc(pair)}</div></div><div class="meta-box"><div class="meta-label">Свічки / Час</div><div class="meta-val">${esc(timeframe)} · ${esc(mins)} хв</div></div><div class="meta-box"><div class="meta-label">Впевненість</div><div class="meta-val">${esc(confidence)}%</div></div><div class="meta-box"><div class="meta-label">Режим</div><div class="meta-val">${esc(state.tab==="screenshot"?"Скріншот":"Біржа")}</div></div></div><div class="list-card">${esc(note)}\n${esc(source)}</div>`;
       document.getElementById("signalModal").classList.add("open");
     }
 
@@ -315,15 +337,15 @@
         if(state.tab==="screenshot"||g.provider==="otc"){
           const ai=await callGeminiVision(state.img,state.asset,manualMins);
           state.asset=ai.pair;
-          payload={pair:ai.pair,direction:ai.direction,minutes:ai.minutes,confidence:ai.confidence,note:ai.reason,source:`Скріншот · ${ai.model}`};
+          payload={pair:ai.pair,timeframe:ai.timeframe,direction:ai.direction,minutes:ai.minutes,confidence:ai.confidence,note:ai.reason,source:`Скріншот · ${ai.model}`};
         } else {
           const i=state.ind;
-          payload={pair:state.asset,direction:i.dir,minutes:i.mins,confidence:i.conf,note:`Ціна ${i.last} · SMA14 ${i.sma} · RSI14 ${i.rsi}`,source:state.reason};
+          payload={pair:state.asset,timeframe:i.timeframe,direction:i.dir,minutes:i.mins,confidence:i.conf,note:`Ціна ${i.last} · SMA14 ${i.sma} · RSI14 ${i.rsi}`,source:state.reason};
         }
         openModal(payload);
-        state.history.unshift(`${new Date().toLocaleTimeString()} · ${payload.pair} · ${payload.direction} · ${payload.minutes} хв · ${payload.confidence}%`);
+        state.history.unshift(`${new Date().toLocaleTimeString()} · ${payload.pair} · ${payload.timeframe} · ${payload.direction} · ${payload.minutes} хв · ${payload.confidence}%`);
         document.getElementById("historyBox").innerHTML=state.history.map(x=>`<div class="list-card">${esc(x)}</div>`).join("");
-      }catch(e){openModal({pair:state.asset,direction:"ОЧІКУВАТИ",minutes:manualMins||5,confidence:0,note:e.message,source:"Помилка"});}
+      }catch(e){openModal({pair:state.asset,timeframe:normalizeTimeframe("",manualMins||5),direction:"ОЧІКУВАТИ",minutes:manualMins||5,confidence:0,note:e.message,source:"Помилка"});}
     };
     function loadFile(f){const r=new FileReader();r.onload=()=>{state.img=r.result;state.tab="screenshot";syncTabs();renderUI();};r.readAsDataURL(f);}
     document.addEventListener("paste",e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/"));if(it)loadFile(it.getAsFile());});
