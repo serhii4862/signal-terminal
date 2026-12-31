@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v5.10</title>
+  <title>Signal Terminal · v5.11</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -52,7 +52,7 @@
     .list-card{padding:10px 12px;border-radius:10px;background:var(--panel-2);border:1px solid var(--border);margin-bottom:8px;font-size:13px;white-space:pre-line}
     .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,18,.72);display:none;align-items:center;justify-content:center;padding:16px;z-index:999}
     .modal-backdrop.open{display:flex}
-    .modal-card{width:100%;max-width:480px;background:var(--panel);border:1px solid rgba(130,165,255,.45);border-radius:18px;padding:20px}
+    .modal-card{width:100%;max-width:500px;background:var(--panel);border:1px solid rgba(130,165,255,.45);border-radius:18px;padding:20px}
     .modal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
     .modal-close{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--panel-2);color:#fff;font-size:18px;cursor:pointer}
     .verdict{display:inline-flex;padding:8px 14px;border-radius:12px;font-size:18px;font-weight:900;margin-bottom:12px}
@@ -69,7 +69,7 @@
 <body>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Signal Terminal · v5.10</div>
+      <div class="brand">Signal Terminal · v5.11</div>
       <button class="nav-btn active" data-nav="home">Головна</button>
       <button class="nav-btn" data-nav="history">Історія</button>
       <button class="nav-btn" data-nav="profile">Профіль</button>
@@ -105,7 +105,7 @@
           </div>
           <button class="btn-primary" id="prepareBtn">Підготуватися</button>
           <button class="btn-secondary" id="signalBtn" disabled>Отримати сигнал</button>
-          <div class="result" id="signalResult">Встав скріншот (Ctrl+V) або перевір живий графік.</div>
+          <div class="result" id="signalResult">Порада: роби скріншот за 5–15 сек до закриття свічки, щоб уникнути хибного імпульсу.</div>
         </section>
       </div>
       <section class="card" id="pageHistory" style="display:none;"><h3 style="margin:0 0 10px;">Історія</h3><div id="historyBox" class="muted">Поки порожньо.</div></section>
@@ -139,33 +139,25 @@
 
     function normalizeDirection(raw, reasonText = "") {
       const s = `${raw ?? ""} ${reasonText ?? ""}`.toUpperCase();
-      if (s.includes("ВГОРУ") || s.includes("UP") || s.includes("CALL") || s.includes("BUY") || s.includes("ВИСХІД")) {
-        return "ВГОРУ";
-      }
-      if (s.includes("ВНИЗ") || s.includes("DOWN") || s.includes("PUT") || s.includes("SELL") || s.includes("НИЗХІД") || s.includes("ПАДІНН")) {
-        return "ВНИЗ";
-      }
+      if (s.includes("ВГОРУ") || s.includes("UP") || s.includes("CALL") || s.includes("BUY") || s.includes("ВИСХІД")) return "ВГОРУ";
+      if (s.includes("ВНИЗ") || s.includes("DOWN") || s.includes("PUT") || s.includes("SELL") || s.includes("НИЗХІД") || s.includes("ПАДІНН")) return "ВНИЗ";
       return "ОЧІКУВАТИ";
     }
 
     function normalizeTimeframe(raw, mins = 5) {
       const s = String(raw ?? "").toUpperCase().replace(/\s+/g, "");
-      if (["M1", "1M", "1MIN"].includes(s)) return "M1";
-      if (["M2", "2M", "2MIN"].includes(s)) return "M2";
-      if (["M3", "3M", "3MIN"].includes(s)) return "M3";
-      if (["M4", "4M", "4MIN"].includes(s)) return "M4";
-      if (["M5", "5M", "5MIN"].includes(s)) return "M5";
-      if (["M15", "15M", "15MIN"].includes(s)) return "M15";
-      if (mins === 1) return "M1";
-      if (mins === 2) return "M2";
-      if (mins === 3) return "M3";
-      if (mins === 4) return "M4";
-      if (mins === 15) return "M15";
+      if (["M1","1M","1MIN"].includes(s)) return "M1";
+      if (["M2","2M","2MIN"].includes(s)) return "M2";
+      if (["M3","3M","3MIN"].includes(s)) return "M3";
+      if (["M4","4M","4MIN"].includes(s)) return "M4";
+      if (["M5","5M","5MIN"].includes(s)) return "M5";
+      if (["M15","15M","15MIN"].includes(s)) return "M15";
+      if (mins === 1) return "M1"; if (mins === 2) return "M2"; if (mins === 3) return "M3"; if (mins === 4) return "M4"; if (mins === 15) return "M15";
       return "M5";
     }
 
     function tfToMinutes(tf) {
-      return ({ M1: 1, M2: 2, M3: 3, M4: 4, M5: 5, M15: 15 })[tf] || 5;
+      return ({ M1:1, M2:2, M3:3, M4:4, M5:5, M15:15 })[tf] || 5;
     }
 
     const GROUPS = {
@@ -206,13 +198,9 @@
 
     function updateSignalBtn(){
       const g = GROUPS[state.cat];
-      if (state.tab === "screenshot" || g.provider === "otc") {
-        document.getElementById("signalBtn").disabled = !state.img;
-      } else if (state.tab === "terminal") {
-        document.getElementById("signalBtn").disabled = !(state.hasAccess || state.img);
-      } else {
-        document.getElementById("signalBtn").disabled = !state.hasAccess;
-      }
+      if (state.tab === "screenshot" || g.provider === "otc") document.getElementById("signalBtn").disabled = !state.img;
+      else if (state.tab === "terminal") document.getElementById("signalBtn").disabled = !(state.hasAccess || state.img);
+      else document.getElementById("signalBtn").disabled = !state.hasAccess;
     }
 
     function renderUI(){
@@ -234,11 +222,11 @@
 
       const panel = document.getElementById("tabPanel");
       if(state.tab==="screenshot" || (state.tab==="terminal" && state.img)){
-        const modeLabel = state.tab==="terminal" ? "LIVE-ТЕРМІНАЛ · АВТО-ГРАФІК" : "СКРІНШОТ (CTRL+V)";
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · ${modeLabel}</div><h3>Встав або онови скріншот графіка (Ctrl+V)</h3><div class="muted">AI сам визначить свічки (M1–M15), пару, експірацію в хвилинах і напрямок.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
+        const modeLabel = state.tab==="terminal" ? "LIVE-ТЕРМІНАЛ · КОНСЕНСУС" : "СКРІНШОТ (CTRL+V)";
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · ${modeLabel}</div><h3>Встав скріншот графіка (Ctrl+V)</h3><div class="muted">Аналіз за принципами теханалізу: старт→кінець ціни, свічки M1–M15, рівні, тренд+RSI+волатильність.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
         document.getElementById("dz").onclick = ()=>document.getElementById("hiddenFileInput").click();
       } else if(!state.hasAccess){
-        panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${esc(state.asset)}</h3><div class="muted">${esc(state.reason)}</div><div class="muted" style="margin-top:8px;">Встав скріншот (Ctrl+V) — Live-термінал проаналізує свічки та час сам.</div></div>`;
+        panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${esc(state.asset)}</h3><div class="muted">${esc(state.reason)}</div><div class="muted" style="margin-top:8px;">Встав скріншот (Ctrl+V) за 5–15 сек до закриття свічки.</div></div>`;
       } else {
         panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${esc(state.reason)}</div><h3>${esc(state.asset)} · ${esc(state.ind.timeframe)} (${state.ind.mins} хв)</h3><div class="muted">Ціна: <b>${state.ind.last}</b> · SMA14: <b>${state.ind.sma}</b> · RSI14: <b>${state.ind.rsi}</b> · <b>${state.ind.conf}%</b></div></div>`;
       }
@@ -284,11 +272,13 @@
       if(!state.geminiKey) throw new Error("Додай ключ Gemini API у Профілі.");
       const base64 = dataUrl.split(",")[1];
       const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
-      const prompt = `Проаналізуй скріншот торгового графіка.
-1) Визнач таймфрейм свічок (M1, M2, M3, M4, M5 або M15 — подивись біля лінії/таймера закриття свічки).
-2) Оціни розмір та імпульс свічок з урахуванням того, скільки хвилин формується одна свіча.
-3) ${manualMins?`Користувач зафіксував експірацію: ${manualMins} хв.`:`Сам обери оптимальну експірацію в хвилинах (1, 3, 5 або 15) під цей графік та свічки.`}
-Поверни ТІЛЬКИ JSON: {"pair":"${fallbackPair}","timeframe":"M5","minutes":5,"direction":"ВГОРУ або ВНИЗ або ОЧІКУВАТИ","confidence":75,"reason":"коротко"}`;
+      const prompt = `Ти аналітик за класичною школою теханалізу (структура тренду, рівні підтримки/опору, свічковий аналіз, узгоджений консенсус тренд + моментум/RSI + волатильність без суперечностей).
+Проаналізуй скріншот графіка:
+1) Зчитай пару/актив, таймфрейм свічок (M1/M2/M3/M4/M5/M15).
+2) Порівняй ціну на початку видимого графіка з поточною/останньою ціною та оціни фазу останньої свічки (чи не схоже на хибний старт/хвіст).
+3) Перевір, чи не впирається ціна в рівень і чи узгоджуються індикатори. Якщо є сильний конфлікт — став ОЧІКУВАТИ.
+4) ${manualMins?`Користувач зафіксував експірацію: ${manualMins} хв.`:`Сам підбери експірацію в хвилинах (1, 3, 5 або 15) під таймфрейм свічок.`}
+Поверни ТІЛЬКИ JSON: {"pair":"${fallbackPair}","timeframe":"M5","minutes":5,"startPrice":"...","lastPrice":"...","candlePhase":"...","direction":"ВГОРУ або ВНИЗ або ОЧІКУВАТИ","confidence":75,"reason":"короткий висновок з консенсусу"}`;
       const models = ["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-flash-latest"];
       let lastErr = "Помилка Gemini";
       for(const m of models){
@@ -310,7 +300,10 @@
           const mins = manualMins || (Number.isFinite(parsedMins) ? Math.max(1, Math.min(30, parsedMins)) : tfToMinutes(timeframe));
           const conf = Math.max(35, Math.min(96, parseInt(p.confidence, 10) || 72));
           const pair = String(p.pair || fallbackPair || "Актив").trim() || "Актив";
-          return {pair, timeframe, minutes: mins, direction: dir, confidence: conf, reason, model: m};
+          const priceSpan = (p.startPrice && p.lastPrice) ? `Діапазон: ${p.startPrice} → ${p.lastPrice}` : "";
+          const phase = p.candlePhase ? `Свічка: ${p.candlePhase}` : "";
+          const fullNote = [priceSpan, phase, reason].filter(Boolean).join(" · ");
+          return {pair, timeframe, minutes: mins, direction: dir, confidence: conf, reason: fullNote, model: m};
         }
         lastErr = j?.error?.message || lastErr;
       }
@@ -364,7 +357,7 @@
             const candidate=`${ai.minutes}m`;
             if([...expSel.options].some(o=>o.value===candidate)) expSel.value=candidate;
           }
-          payload={pair:ai.pair,timeframe:ai.timeframe,direction:ai.direction,minutes:ai.minutes,confidence:ai.confidence,mode:state.tab==="terminal"?"Live-термінал":"Скріншот",note:ai.reason,source:`Авто-скан · ${ai.model}`};
+          payload={pair:ai.pair,timeframe:ai.timeframe,direction:ai.direction,minutes:ai.minutes,confidence:ai.confidence,mode:state.tab==="terminal"?"Live-термінал":"Скріншот",note:ai.reason,source:`Консенсус-скан · ${ai.model}`};
         } else if(state.hasAccess && state.ind){
           const i=state.ind;
           payload={pair:state.asset,timeframe:i.timeframe,direction:i.dir,minutes:i.mins,confidence:i.conf,mode:state.tab==="indicators"?"Індикатори":"Біржа",note:`Ціна ${i.last} · SMA14 ${i.sma} · RSI14 ${i.rsi}`,source:state.reason};
