@@ -503,6 +503,7 @@
           <input type="text" id="springUrlInput" placeholder="https://example.com/api/signal" />
         </div>
         <button class="btn-primary" id="saveKeysBtn">Зберегти ключі і оновити</button>
+        <div id="saveKeysStatusText" style="margin-top:8px;font-size:12px;color:#93a6d6;"></div>
         <button class="btn-secondary" id="testSpringBtn">Перевірити зв'язок із Spring API</button>
         <button class="btn-secondary" id="sendSelectionBtn">Передати вибір у чат бота</button>
       </section>
@@ -530,6 +531,19 @@
       if (u?.first_name) {
         document.getElementById("profileUser").textContent = `Користувач: ${u.first_name} (@${u.username || "без_ніка"})`;
       }
+    }
+
+    function safeStorageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+      window.__SIGNAL_KEYS__ = window.__SIGNAL_KEYS__ || {};
+      window.__SIGNAL_KEYS__[key] = val;
+    }
+    function safeStorageGet(key) {
+      try {
+        const v = localStorage.getItem(key);
+        if (v !== null) return v;
+      } catch (_) {}
+      return window.__SIGNAL_KEYS__?.[key] || "";
     }
 
     const BINANCE_MAP = {
@@ -614,9 +628,9 @@
       sourceLabel: "Очікування скріншота або live-потоку",
       sessionText: "",
       history: [],
-      tdKey: localStorage.getItem("TD_API_KEY") || "",
-      geminiKey: localStorage.getItem("GEMINI_API_KEY") || "",
-      springUrl: localStorage.getItem("SPRING_API_URL") || "",
+      tdKey: safeStorageGet("TD_API_KEY"),
+      geminiKey: safeStorageGet("GEMINI_API_KEY"),
+      springUrl: safeStorageGet("SPRING_API_URL"),
       pastedImageDataUrl: null,
       lastShotNote: "",
       timer: null
@@ -639,6 +653,7 @@
     const tdKeyInput = document.getElementById("tdKeyInput");
     const geminiKeyInput = document.getElementById("geminiKeyInput");
     const springUrlInput = document.getElementById("springUrlInput");
+    const saveKeysStatusText = document.getElementById("saveKeysStatusText");
     const hiddenFileInput = document.getElementById("hiddenFileInput");
 
     tdKeyInput.value = state.tdKey;
@@ -654,14 +669,21 @@
       btn.classList.add("btn-loading");
       btn.innerHTML = `<span class="btn-spinner"></span><span>Виконується...</span>`;
 
+      let ok = true;
+      let errLabel = "✕ Помилка";
       try {
         await taskFn();
-        btn.classList.remove("btn-loading");
+      } catch (e) {
+        ok = false;
+        if (e?.message) errLabel = `✕ ${e.message.slice(0, 28)}`;
+      }
+
+      btn.classList.remove("btn-loading");
+      if (ok) {
         btn.classList.add("btn-done");
         btn.innerHTML = `<span>${doneText}</span>`;
-      } catch (e) {
-        btn.classList.remove("btn-loading");
-        btn.innerHTML = `<span>✕ Помилка</span>`;
+      } else {
+        btn.innerHTML = `<span>${errLabel}</span>`;
       }
 
       setTimeout(() => {
@@ -770,20 +792,6 @@
     }
     function calcEMASeries(closes, period) {
       const k = 2 / (period + 1);
-      let ema
-
-      state.sourceLabel = "Немає ключа Twelve Data (або вставте скріншот Ctrl+V)";
-      setConnection("warn", "Очікується ключ API або скріншот");
-    }
-
-    function calcEMA(closes, period) {
-      const k = 2 / (period + 1);
-      let ema = closes[0];
-      for (let i = 1; i < closes.length; i++) ema = closes[i] * k + ema * (1 - k);
-      return ema;
-    }
-    function calcEMASeries(closes, period) {
-      const k = 2 / (period + 1);
       let ema = closes[0];
       return closes.map((p, i) => (ema = i === 0 ? p : p * k + ema * (1 - k)));
     }
@@ -854,7 +862,6 @@
       return { dir, badgeClass, arrow, conf, profile: prof.label, notes };
     }
 
-    // === Локальний аналіз пікселів скріншота (без ключів) ===
     function analyzeImagePixels(dataUrl) {
       return new Promise(resolve => {
         const img = new Image();
@@ -863,7 +870,6 @@
           c.width = 240; c.height = 140;
           const ctx = c.getContext("2d");
           ctx.drawImage(img, 0, 0, c.width, c.height);
-          // Скануємо праву половину (останні свічки перед поточною ціною)
           const data = ctx.getImageData(Math.floor(c.width * 0.55), 10, Math.floor(c.width * 0.35), c.height - 20).data;
           let gCount = 0, rCount = 0;
           for (let i = 0; i < data.length; i += 4) {
@@ -890,12 +896,11 @@
       });
     }
 
-    // === AI Vision аналіз скріншота через Gemini API ===
     async function analyzeWithGeminiVision(dataUrl) {
       const base64 = dataUrl.split(",")[1];
       const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
       const prompt = `Ти технічний аналітик. Проаналізуй скріншот графіка ${state.asset} на експірацію ${expSelect.value}. 1) Вкажи поточну ціну справа, якщо її видно. 2) Опиши напрямок тренду та останні свічки. 3) В кінці чітко напиши одне слово: ВГОРУ, ВНИЗ або ОЧІКУВАТИ. Відповідай українською коротко.`;
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1064,8 +1069,7 @@
           state.cat = k;
           state.asset = GROUPS[k].items[0];
           state.prepared = false;
-          if (k === "otc") { state.tab = "screenshot"; }
-          else { state.tab = "terminal"; }
+          state.tab = k === "otc" ? "screenshot" : "terminal";
           document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === state.tab));
           render();
           await loadCandles();
@@ -1124,23 +1128,43 @@
       };
     });
 
-    document.getElementById("fullscreenBtn").onclick = () => {
-      if (tg?.requestFullscreen) tg.requestFullscreen();
-      else if (tg?.expand) tg.expand();
+    document.getElementById("fullscreenBtn").onclick = function () {
+      withBtnFeedback(this, async () => {
+        if (tg?.requestFullscreen) tg.requestFullscreen();
+        else if (tg?.expand) tg.expand();
+      }, "✓ Готово");
     };
 
-    document.getElementById("retryBtn").onclick = async () => {
-      await loadCandles();
-      renderTabPanel();
+    document.getElementById("retryBtn").onclick = function () {
+      withBtnFeedback(this, async () => {
+        await loadCandles();
+        renderTabPanel();
+      }, "✓ Оновлено");
     };
 
-    document.getElementById("saveKeysBtn").onclick = async () => {
-      state.tdKey = tdKeyInput.value.trim();
-      state.geminiKey = geminiKeyInput.value.trim();
-      localStorage.setItem("TD_API_KEY", state.tdKey);
-      localStorage.setItem("GEMINI_API_KEY", state.geminiKey);
-      await loadCandles();
-      renderTabPanel();
+    document.getElementById("saveKeysBtn").onclick = function () {
+      withBtnFeedback(this, async () => {
+        state.tdKey = tdKeyInput.value.trim();
+        state.geminiKey = geminiKeyInput.value.trim();
+        state.springUrl = springUrlInput.value.trim();
+        safeStorageSet("TD_API_KEY", state.tdKey);
+        safeStorageSet("GEMINI_API_KEY", state.geminiKey);
+        safeStorageSet("SPRING_API_URL", state.springUrl);
+        await loadCandles();
+        renderTabPanel();
+        const now = new Date().toLocaleTimeString();
+        saveKeysStatusText.innerHTML = state.geminiKey
+          ? `<span style="color:#22c55e;font-weight:700;">Збережено о ${now}</span> · Gemini ключ: ${state.geminiKey.length} симв.`
+          : `<span style="color:#f59e0b;font-weight:700;">Збережено о ${now}</span> · Поле Gemini порожнє.`;
+      }, "✓ Збережено");
+    };
+
+    document.getElementById("testSpringBtn").onclick = function () {
+      withBtnFeedback(this, async () => {
+        if (!state.springUrl) throw new Error("Немає URL");
+        const res = await fetch(state.springUrl, { method: "GET" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      }, "✓ Онлайн");
     };
 
     expSelect.onchange = async () => {
@@ -1206,10 +1230,12 @@
       `);
     };
 
-    document.getElementById("sendSelectionBtn").onclick = () => {
-      const payload = JSON.stringify({ cat: state.cat, asset: state.asset, exp: expSelect.value, session: state.sessionText });
-      if (tg?.sendData) tg.sendData(payload);
-      else alert("Відкрий через кнопку бота в Telegram, щоб передати дані.");
+    document.getElementById("sendSelectionBtn").onclick = function () {
+      withBtnFeedback(this, async () => {
+        const payload = JSON.stringify({ cat: state.cat, asset: state.asset, exp: expSelect.value, session: state.sessionText });
+        if (tg?.sendData) tg.sendData(payload);
+        else saveKeysStatusText.innerHTML = `<span style="color:#f59e0b;font-weight:700;">Відкрий через кнопку бота в Telegram, щоб передати дані.</span>`;
+      }, "✓ Передано");
     };
 
     (async () => {
