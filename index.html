@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v5.11</title>
+  <title>Signal Terminal · v5.12</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -69,7 +69,7 @@
 <body>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Signal Terminal · v5.11</div>
+      <div class="brand">Signal Terminal · v5.12</div>
       <button class="nav-btn active" data-nav="home">Головна</button>
       <button class="nav-btn" data-nav="history">Історія</button>
       <button class="nav-btn" data-nav="profile">Профіль</button>
@@ -160,6 +160,14 @@
       return ({ M1:1, M2:2, M3:3, M4:4, M5:5, M15:15 })[tf] || 5;
     }
 
+    function calcEma(values, period) {
+      if (!values.length) return null;
+      const k = 2 / (period + 1);
+      let ema = values[0];
+      for (let i = 1; i < values.length; i++) ema = values[i] * k + ema * (1 - k);
+      return ema;
+    }
+
     const GROUPS = {
       forex:{row:"market",label:"Валюти",payout:"FX",provider:"twelvedata",items:["EUR/AUD","EUR/CHF","CHF/JPY","AUD/JPY","GBP/CAD","GBP/CHF","CAD/JPY","GBP/AUD","EUR/USD","USD/CAD","GBP/USD","AUD/CAD","USD/JPY","EUR/GBP","GBP/JPY","AUD/USD","EUR/JPY","AUD/CHF","USD/CHF","NZD/JPY","USD/MXN","USD/TRY","EUR/TRY","EUR/HUF","GBP/NZD","NZD/USD","EUR/NZD","UAH/USD","LBP/USD","BHD/CNY","CHF/NOK","MAD/USD","USD/ARS","CAD/CHF","OMR/CNY","CAD/CNY"]},
       crypto:{row:"market",label:"Криптовалюти",payout:"Spot",provider:"binance",items:["Chainlink","Bitcoin","BTC/JPY","BTC/GBP","BCH/JPY","BCH/GBP","BCH/EUR","DASH"]},
@@ -183,17 +191,63 @@
       return Boolean(state.img) && (state.tab === "screenshot" || state.tab === "terminal" || g.provider === "otc");
     };
 
-    function calcInd(closes, mins){
-      if(!Array.isArray(closes)||closes.length<15) return null;
-      const last=closes.at(-1), prev=closes.at(-2), sma=closes.slice(-14).reduce((a,b)=>a+b,0)/14;
-      let g=0,l=0; for(let i=closes.length-14;i<closes.length;i++){const d=closes[i]-closes[i-1]; if(d>=0)g+=d; else l-=d;}
+    function calcInd(candles, mins){
+      if(!Array.isArray(candles)||candles.length<15) return null;
+      const closes = candles.map(c => c.close);
+      const highs = candles.map(c => c.high);
+      const lows = candles.map(c => c.low);
+      const last = closes.at(-1), prev = closes.at(-2), start = closes[0];
+      const rangeHigh = Math.max(...highs), rangeLow = Math.min(...lows);
+      const span = Math.max(rangeHigh - rangeLow, 1e-9);
+      const rangePos = Math.round(((last - rangeLow) / span) * 100);
+      const sma = closes.slice(-14).reduce((a,b)=>a+b,0)/14;
+      const ema7 = calcEma(closes.slice(-14), 7);
+
+      let g=0,l=0;
+      for(let i=closes.length-14;i<closes.length;i++){const d=closes[i]-closes[i-1]; if(d>=0)g+=d; else l-=d;}
       const rsi = l===0?100:100-(100/(1+(g/14)/(l/14)));
-      const diff = Math.abs((last-sma)/sma)*100;
+
+      let trSum = 0;
+      for(let i=1;i<candles.length;i++){
+        const c = candles[i], p = candles[i-1];
+        trSum += Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close));
+      }
+      const atrPct = ((trSum / (candles.length - 1)) / Math.max(last, 1e-9)) * 100;
+
       const tfScale = mins <= 2 ? 0.85 : (mins >= 15 ? 1.15 : 1.0);
-      let dir="ОЧІКУВАТИ", conf=50;
-      if(last>sma && rsi<72 && last>=prev){dir="ВГОРУ";conf=Math.min(92,Math.round((62+diff*18+(rsi<60?7:0))*tfScale));}
-      else if(last<sma && rsi>28 && last<=prev){dir="ВНИЗ";conf=Math.min(92,Math.round((62+diff*18+(rsi>40?7:0))*tfScale));}
-      return {dir,conf,mins,timeframe:normalizeTimeframe("",mins),last:last.toFixed(4),sma:sma.toFixed(4),rsi:rsi.toFixed(1)};
+      const nearHigh = rangePos >= 92;
+      const nearLow = rangePos <= 8;
+      const upVotes = (last > sma ? 1 : 0) + (ema7 > sma ? 1 : 0) + (rsi < 72 ? 1 : 0) + (last >= prev ? 1 : 0);
+      const downVotes = (last < sma ? 1 : 0) + (ema7 < sma ? 1 : 0) + (rsi > 28 ? 1 : 0) + (last <= prev ? 1 : 0);
+
+      let dir = "ОЧІКУВАТИ", conf = 52, structure = "Консолідація в діапазоні";
+      if (nearHigh && last > prev && rsi < 78 && upVotes >= 3) {
+        dir = "ВГОРУ";
+        structure = "Пробій/тест верхньої межі діапазону";
+        conf = Math.min(92, Math.round((68 + atrPct * 6) * tfScale));
+      } else if (nearLow && last < prev && rsi > 22 && downVotes >= 3) {
+        dir = "ВНИЗ";
+        structure = "Пробій/тест нижньої межі діапазону";
+        conf = Math.min(92, Math.round((68 + atrPct * 6) * tfScale));
+      } else if (upVotes >= 3 && downVotes <= 1 && !nearHigh) {
+        dir = "ВГОРУ";
+        structure = "Тренд вгору з запасом до максимуму";
+        conf = Math.min(90, Math.round((63 + atrPct * 5) * tfScale));
+      } else if (downVotes >= 3 && upVotes <= 1 && !nearLow) {
+        dir = "ВНИЗ";
+        structure = "Тренд вниз з запасом до мінімуму";
+        conf = Math.min(90, Math.round((63 + atrPct * 5) * tfScale));
+      } else {
+        structure = nearHigh ? "Верх діапазону (ризик відкату)" : nearLow ? "Низ діапазону (ризик відскоку)" : "Суперечливі індикатори / флет";
+        conf = 48;
+      }
+
+      const fmt = v => Math.abs(v) >= 100 ? v.toFixed(2) : v.toFixed(4);
+      return {
+        dir, conf, mins, timeframe: normalizeTimeframe("", mins),
+        last: fmt(last), start: fmt(start), rangeHigh: fmt(rangeHigh), rangeLow: fmt(rangeLow),
+        rangePos, sma: fmt(sma), ema7: fmt(ema7), rsi: rsi.toFixed(1), atrPct: atrPct.toFixed(2), structure
+      };
     }
 
     function updateSignalBtn(){
@@ -223,12 +277,13 @@
       const panel = document.getElementById("tabPanel");
       if(state.tab==="screenshot" || (state.tab==="terminal" && state.img)){
         const modeLabel = state.tab==="terminal" ? "LIVE-ТЕРМІНАЛ · КОНСЕНСУС" : "СКРІНШОТ (CTRL+V)";
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · ${modeLabel}</div><h3>Встав скріншот графіка (Ctrl+V)</h3><div class="muted">Аналіз за принципами теханалізу: старт→кінець ціни, свічки M1–M15, рівні, тренд+RSI+волатильність.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · ${modeLabel}</div><h3>Встав скріншот графіка (Ctrl+V)</h3><div class="muted">Аналіз: старт→кінець ціни, свічки M1–M15, межі діапазону, консенсус SMA/EMA+RSI+ATR.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
         document.getElementById("dz").onclick = ()=>document.getElementById("hiddenFileInput").click();
       } else if(!state.hasAccess){
         panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${esc(state.asset)}</h3><div class="muted">${esc(state.reason)}</div><div class="muted" style="margin-top:8px;">Встав скріншот (Ctrl+V) за 5–15 сек до закриття свічки.</div></div>`;
       } else {
-        panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${esc(state.reason)}</div><h3>${esc(state.asset)} · ${esc(state.ind.timeframe)} (${state.ind.mins} хв)</h3><div class="muted">Ціна: <b>${state.ind.last}</b> · SMA14: <b>${state.ind.sma}</b> · RSI14: <b>${state.ind.rsi}</b> · <b>${state.ind.conf}%</b></div></div>`;
+        const i = state.ind;
+        panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${esc(state.reason)}</div><h3>${esc(state.asset)} · ${esc(i.timeframe)} (${i.mins} хв)</h3><div class="muted">Низ: <b>${i.rangeLow}</b> · Верх: <b>${i.rangeHigh}</b> · Позиція: <b>${i.rangePos}%</b><br>EMA7: <b>${i.ema7}</b> · SMA14: <b>${i.sma}</b> · RSI14: <b>${i.rsi}</b> · ATR: <b>${i.atrPct}%</b><br>${esc(i.structure)} · <b>${i.conf}%</b></div></div>`;
       }
       updateSignalBtn();
     }
@@ -249,7 +304,8 @@
           const note = (mins===2||mins===4)?` (Binance ${iv} як наближення до M${mins})`:"";
           const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${iv}&limit=30`);
           const rows = await r.json();
-          const ind = calcInd(rows.map(x=>Number(x[4])), mins);
+          const candles = rows.map(x=>({high:Number(x[2]),low:Number(x[3]),close:Number(x[4])})).filter(c=>!Number.isNaN(c.close));
+          const ind = calcInd(candles, mins);
           if(!ind) throw new Error("Мало свічок");
           state.ind=ind; state.hasAccess=true; state.reason=`Готово · Binance (${sym})${note}`; setConn("ok",state.reason);
         }catch(e){state.reason=`Немає доступу до ${state.asset} (${e.message})`;setConn("err",state.reason);}
@@ -261,7 +317,8 @@
         const iv = mins<=1?"1min":mins<=5?"5min":"15min";
         const r = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${iv}&outputsize=30&apikey=${encodeURIComponent(state.tdKey)}`);
         const d = await r.json();
-        const ind = calcInd((d.values||[]).slice().reverse().map(x=>Number(x.close)), mins);
+        const candles = (d.values||[]).slice().reverse().map(x=>({high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(c=>!Number.isNaN(c.close));
+        const ind = calcInd(candles, mins);
         if(!ind) throw new Error(d.message||"Немає даних");
         state.ind=ind; state.hasAccess=true; state.reason=`Готово · Twelve Data (${sym})`; setConn("ok",state.reason);
       }catch(e){state.reason=`Немає доступу до ${state.asset} (${e.message})`;setConn("err",state.reason);}
@@ -272,13 +329,12 @@
       if(!state.geminiKey) throw new Error("Додай ключ Gemini API у Профілі.");
       const base64 = dataUrl.split(",")[1];
       const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
-      const prompt = `Ти аналітик за класичною школою теханалізу (структура тренду, рівні підтримки/опору, свічковий аналіз, узгоджений консенсус тренд + моментум/RSI + волатильність без суперечностей).
+      const prompt = `Ти аналітик за класичною школою теханалізу (структура тренду, межі діапазону низ/верх, пробій/відбій, консенсус тренд + RSI + волатильність без суперечностей).
 Проаналізуй скріншот графіка:
-1) Зчитай пару/актив, таймфрейм свічок (M1/M2/M3/M4/M5/M15).
-2) Порівняй ціну на початку видимого графіка з поточною/останньою ціною та оціни фазу останньої свічки (чи не схоже на хибний старт/хвіст).
-3) Перевір, чи не впирається ціна в рівень і чи узгоджуються індикатори. Якщо є сильний конфлікт — став ОЧІКУВАТИ.
-4) ${manualMins?`Користувач зафіксував експірацію: ${manualMins} хв.`:`Сам підбери експірацію в хвилинах (1, 3, 5 або 15) під таймфрейм свічок.`}
-Поверни ТІЛЬКИ JSON: {"pair":"${fallbackPair}","timeframe":"M5","minutes":5,"startPrice":"...","lastPrice":"...","candlePhase":"...","direction":"ВГОРУ або ВНИЗ або ОЧІКУВАТИ","confidence":75,"reason":"короткий висновок з консенсусу"}`;
+1) Зчитай пару/актив і таймфрейм свічок (M1/M2/M3/M4/M5/M15).
+2) Порівняй початок діапазону, мінімум/максимум (низ/верх) і поточну ціну; оціни, чи є пробій меж або хибний імпульс.
+3) ${manualMins?`Користувач зафіксував експірацію: ${manualMins} хв.`:`Сам підбери експірацію в хвилинах (1, 3, 5 або 15) під таймфрейм свічок.`}
+Поверни ТІЛЬКИ JSON: {"pair":"${fallbackPair}","timeframe":"M5","minutes":5,"startPrice":"...","lastPrice":"...","rangeHigh":"...","rangeLow":"...","candlePhase":"...","direction":"ВГОРУ або ВНИЗ або ОЧІКУВАТИ","confidence":75,"reason":"короткий висновок"}`;
       const models = ["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-flash-latest"];
       let lastErr = "Помилка Gemini";
       for(const m of models){
@@ -300,9 +356,9 @@
           const mins = manualMins || (Number.isFinite(parsedMins) ? Math.max(1, Math.min(30, parsedMins)) : tfToMinutes(timeframe));
           const conf = Math.max(35, Math.min(96, parseInt(p.confidence, 10) || 72));
           const pair = String(p.pair || fallbackPair || "Актив").trim() || "Актив";
-          const priceSpan = (p.startPrice && p.lastPrice) ? `Діапазон: ${p.startPrice} → ${p.lastPrice}` : "";
+          const span = (p.rangeLow && p.rangeHigh) ? `Низ/Верх: ${p.rangeLow}–${p.rangeHigh}` : (p.startPrice && p.lastPrice) ? `Старт→Кінець: ${p.startPrice}→${p.lastPrice}` : "";
           const phase = p.candlePhase ? `Свічка: ${p.candlePhase}` : "";
-          const fullNote = [priceSpan, phase, reason].filter(Boolean).join(" · ");
+          const fullNote = [span, phase, reason].filter(Boolean).join(" · ");
           return {pair, timeframe, minutes: mins, direction: dir, confidence: conf, reason: fullNote, model: m};
         }
         lastErr = j?.error?.message || lastErr;
@@ -360,7 +416,7 @@
           payload={pair:ai.pair,timeframe:ai.timeframe,direction:ai.direction,minutes:ai.minutes,confidence:ai.confidence,mode:state.tab==="terminal"?"Live-термінал":"Скріншот",note:ai.reason,source:`Консенсус-скан · ${ai.model}`};
         } else if(state.hasAccess && state.ind){
           const i=state.ind;
-          payload={pair:state.asset,timeframe:i.timeframe,direction:i.dir,minutes:i.mins,confidence:i.conf,mode:state.tab==="indicators"?"Індикатори":"Біржа",note:`Ціна ${i.last} · SMA14 ${i.sma} · RSI14 ${i.rsi}`,source:state.reason};
+          payload={pair:state.asset,timeframe:i.timeframe,direction:i.dir,minutes:i.mins,confidence:i.conf,mode:state.tab==="indicators"?"Індикатори":"Біржа",note:`Низ/Верх: ${i.rangeLow}–${i.rangeHigh} (${i.rangePos}%) · EMA7 ${i.ema7} · SMA14 ${i.sma} · RSI14 ${i.rsi} · ATR ${i.atrPct}% · ${i.structure}`,source:state.reason};
         } else {
           throw new Error("Немає доступу до графіка і не завантажено скріншот.");
         }
