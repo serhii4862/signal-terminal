@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal</title>
+  <title>Signal Terminal · v2</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -328,6 +328,31 @@
       font-size: 13px;
     }
 
+    /* Спінер і статус на кнопках (крім Підготувати й Отримати сигнал) */
+    .btn-loading, .btn-done {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: btnSpin 0.65s linear infinite;
+      display: inline-block;
+    }
+    @keyframes btnSpin {
+      to { transform: rotate(360deg); }
+    }
+    .btn-done {
+      background: #16a34a !important;
+      border-color: #16a34a !important;
+      color: #fff !important;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -459,7 +484,7 @@
         <h3 style="margin:0 0 10px;">Як сканувати графік Pocket Option</h3>
         <div class="list-card"><b>Крок 1:</b> Натисни <code>Win + Shift + S</code> на комп’ютері та виділи графік із ціною справа.</div>
         <div class="list-card"><b>Крок 2:</b> Перейди в цей бот на вкладку <b>Скріншот (Ctrl+V)</b> і натисни <code>Ctrl + V</code>.</div>
-        <div class="list-card"><b>Крок 3:</b> Якщо в «Профілі» додано ключ <b>Gemini API</b>, AI прочитає саму ціну (наприклад `1.58618`) і дасть розбір. Без ключа працює локальний підрахунок зелених/червоних свічок на картинці.</div>
+        <div class="list-card"><b>Крок 3:</b> Якщо в «Профілі» додано ключ <b>Gemini API</b>, AI прочитає саму ціну та дасть розбір. Без ключа працює локальний підрахунок зелених/червоних свічок.</div>
       </section>
 
       <section class="card" id="pageProfile" style="display:none;">
@@ -473,7 +498,12 @@
           <label>Ключ Twelve Data (для live Валют / Акцій)</label>
           <input type="text" id="tdKeyInput" placeholder="Вставте API Key з twelvedata.com" />
         </div>
+        <div class="field">
+          <label>URL бекенду Java Spring (опціонально, для зовнішнього сервера)</label>
+          <input type="text" id="springUrlInput" placeholder="https://example.com/api/signal" />
+        </div>
         <button class="btn-primary" id="saveKeysBtn">Зберегти ключі і оновити</button>
+        <button class="btn-secondary" id="testSpringBtn">Перевірити зв'язок із Spring API</button>
         <button class="btn-secondary" id="sendSelectionBtn">Передати вибір у чат бота</button>
       </section>
     </main>
@@ -586,6 +616,7 @@
       history: [],
       tdKey: localStorage.getItem("TD_API_KEY") || "",
       geminiKey: localStorage.getItem("GEMINI_API_KEY") || "",
+      springUrl: localStorage.getItem("SPRING_API_URL") || "",
       pastedImageDataUrl: null,
       lastShotNote: "",
       timer: null
@@ -607,9 +638,39 @@
     const modalBody = document.getElementById("modalBody");
     const tdKeyInput = document.getElementById("tdKeyInput");
     const geminiKeyInput = document.getElementById("geminiKeyInput");
+    const springUrlInput = document.getElementById("springUrlInput");
     const hiddenFileInput = document.getElementById("hiddenFileInput");
+
     tdKeyInput.value = state.tdKey;
     geminiKeyInput.value = state.geminiKey;
+    springUrlInput.value = state.springUrl;
+
+    async function withBtnFeedback(btn, taskFn, doneText = "✓ Готово") {
+      if (!btn || btn.dataset.busy === "1") return;
+      const origHtml = btn.innerHTML;
+      btn.dataset.busy = "1";
+      btn.disabled = true;
+      btn.classList.remove("btn-done");
+      btn.classList.add("btn-loading");
+      btn.innerHTML = `<span class="btn-spinner"></span><span>Виконується...</span>`;
+
+      try {
+        await taskFn();
+        btn.classList.remove("btn-loading");
+        btn.classList.add("btn-done");
+        btn.innerHTML = `<span>${doneText}</span>`;
+      } catch (e) {
+        btn.classList.remove("btn-loading");
+        btn.innerHTML = `<span>✕ Помилка</span>`;
+      }
+
+      setTimeout(() => {
+        btn.classList.remove("btn-loading", "btn-done");
+        btn.innerHTML = origHtml;
+        btn.disabled = false;
+        btn.dataset.busy = "0";
+      }, 3000);
+    }
 
     function openSignalModal(html) {
       modalBody.innerHTML = html;
@@ -696,6 +757,20 @@
           return;
         }
       }
+
+      state.sourceLabel = "Немає ключа Twelve Data (або вставте скріншот Ctrl+V)";
+      setConnection("warn", "Очікується ключ API або скріншот");
+    }
+
+    function calcEMA(closes, period) {
+      const k = 2 / (period + 1);
+      let ema = closes[0];
+      for (let i = 1; i < closes.length; i++) ema = closes[i] * k + ema * (1 - k);
+      return ema;
+    }
+    function calcEMASeries(closes, period) {
+      const k = 2 / (period + 1);
+      let ema
 
       state.sourceLabel = "Немає ключа Twelve Data (або вставте скріншот Ctrl+V)";
       setConnection("warn", "Очікується ключ API або скріншот");
