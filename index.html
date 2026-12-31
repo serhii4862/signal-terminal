@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v5.9</title>
+  <title>Signal Terminal · v5.10</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -69,7 +69,7 @@
 <body>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Signal Terminal · v5.9</div>
+      <div class="brand">Signal Terminal · v5.10</div>
       <button class="nav-btn active" data-nav="home">Головна</button>
       <button class="nav-btn" data-nav="history">Історія</button>
       <button class="nav-btn" data-nav="profile">Профіль</button>
@@ -85,9 +85,9 @@
       </div>
       <div class="pairs-grid" id="pairsGrid"></div>
       <div class="tabs">
-        <button class="tab-btn" data-tab="terminal">Live-термінал</button>
+        <button class="tab-btn active" data-tab="terminal">Live-термінал</button>
         <button class="tab-btn" data-tab="screenshot">Скріншот (Ctrl+V)</button>
-        <button class="tab-btn active" data-tab="scanner">AI-сканер</button>
+        <button class="tab-btn" data-tab="scanner">AI-сканер</button>
         <button class="tab-btn" data-tab="indicators">Індикатори</button>
       </div>
       <div id="pageHome" class="workspace">
@@ -97,14 +97,15 @@
           <div class="field">
             <label>Експірація</label>
             <select id="expSelect">
-              <option value="auto" selected>Авто зі скріншота</option>
+              <option value="auto" selected>Авто зі скріншота / графіка</option>
               <option value="1m">1 хв</option><option value="2m">2 хв</option>
-              <option value="3m">3 хв</option><option value="5m">5 хв</option><option value="15m">15 хв</option>
+              <option value="3m">3 хв</option><option value="4m">4 хв</option>
+              <option value="5m">5 хв</option><option value="15m">15 хв</option>
             </select>
           </div>
           <button class="btn-primary" id="prepareBtn">Підготуватися</button>
           <button class="btn-secondary" id="signalBtn" disabled>Отримати сигнал</button>
-          <div class="result" id="signalResult">Обери актив або встав скріншот (Ctrl+V).</div>
+          <div class="result" id="signalResult">Встав скріншот (Ctrl+V) або перевір живий графік.</div>
         </section>
       </div>
       <section class="card" id="pageHistory" style="display:none;"><h3 style="margin:0 0 10px;">Історія</h3><div id="historyBox" class="muted">Поки порожньо.</div></section>
@@ -152,13 +153,19 @@
       if (["M1", "1M", "1MIN"].includes(s)) return "M1";
       if (["M2", "2M", "2MIN"].includes(s)) return "M2";
       if (["M3", "3M", "3MIN"].includes(s)) return "M3";
+      if (["M4", "4M", "4MIN"].includes(s)) return "M4";
       if (["M5", "5M", "5MIN"].includes(s)) return "M5";
       if (["M15", "15M", "15MIN"].includes(s)) return "M15";
       if (mins === 1) return "M1";
       if (mins === 2) return "M2";
       if (mins === 3) return "M3";
+      if (mins === 4) return "M4";
       if (mins === 15) return "M15";
       return "M5";
+    }
+
+    function tfToMinutes(tf) {
+      return ({ M1: 1, M2: 2, M3: 3, M4: 4, M5: 5, M15: 15 })[tf] || 5;
     }
 
     const GROUPS = {
@@ -174,11 +181,16 @@
     const BINANCE = {"Chainlink":"LINKUSDT","Bitcoin":"BTCUSDT","BCH/EUR":"BCHEUR","DASH":"DASHUSDT"};
     const TD = {"EUR/AUD":"EUR/AUD","EUR/CHF":"EUR/CHF","CHF/JPY":"CHF/JPY","AUD/JPY":"AUD/JPY","GBP/CAD":"GBP/CAD","GBP/CHF":"GBP/CHF","CAD/JPY":"CAD/JPY","GBP/AUD":"GBP/AUD","EUR/USD":"EUR/USD","USD/CAD":"USD/CAD","GBP/USD":"GBP/USD","AUD/CAD":"AUD/CAD","USD/JPY":"USD/JPY","EUR/GBP":"EUR/GBP","GBP/JPY":"GBP/JPY","AUD/USD":"AUD/USD","EUR/JPY":"EUR/JPY","AUD/CHF":"AUD/CHF","USD/CHF":"USD/CHF","NZD/JPY":"NZD/JPY","USD/MXN":"USD/MXN","USD/TRY":"USD/TRY","EUR/TRY":"EUR/TRY","EUR/HUF":"EUR/HUF","GBP/NZD":"GBP/NZD","NZD/USD":"NZD/USD","EUR/NZD":"EUR/NZD","Gold (XAU/USD)":"XAU/USD","Silver (XAG/USD)":"XAG/USD","WTI Crude Oil":"WTI/USD","Brent Crude Oil":"BRENT/USD","Natural Gas":"NG/USD","ExxonMobil":"XOM","Cisco":"CSCO","Costco":"COST","Netflix":"NFLX","Alibaba":"BABA","Tesla":"TSLA","Pfizer Inc":"PFE","Microsoft":"MSFT","McDonald's":"MCD","Meta":"META","Boeing Company":"BA","American Express":"AXP","Apple":"AAPL"};
 
-    const state = {cat:"crypto",asset:"Bitcoin",tab:"scanner",hasAccess:false,reason:"Немає доступу",ind:null,geminiKey:getK("GEMINI_API_KEY"),tdKey:getK("TD_API_KEY"),img:null,history:[]};
+    const state = {cat:"crypto",asset:"Bitcoin",tab:"terminal",hasAccess:false,reason:"Немає доступу",ind:null,geminiKey:getK("GEMINI_API_KEY"),tdKey:getK("TD_API_KEY"),img:null,history:[]};
     document.getElementById("geminiKeyInput").value = state.geminiKey;
     document.getElementById("tdKeyInput").value = state.tdKey;
 
-    const minsFromExp = v => ({ "1m":1,"2m":2,"3m":3,"5m":5,"15m":15 }[v] || 5);
+    const minsFromExp = v => ({ "1m":1,"2m":2,"3m":3,"4m":4,"5m":5,"15m":15 }[v] || 5);
+    const shouldUseVision = () => {
+      const g = GROUPS[state.cat];
+      return Boolean(state.img) && (state.tab === "screenshot" || state.tab === "terminal" || g.provider === "otc");
+    };
+
     function calcInd(closes, mins){
       if(!Array.isArray(closes)||closes.length<15) return null;
       const last=closes.at(-1), prev=closes.at(-2), sma=closes.slice(-14).reduce((a,b)=>a+b,0)/14;
@@ -194,7 +206,13 @@
 
     function updateSignalBtn(){
       const g = GROUPS[state.cat];
-      document.getElementById("signalBtn").disabled = (state.tab==="screenshot"||g.provider==="otc") ? !state.img : !state.hasAccess;
+      if (state.tab === "screenshot" || g.provider === "otc") {
+        document.getElementById("signalBtn").disabled = !state.img;
+      } else if (state.tab === "terminal") {
+        document.getElementById("signalBtn").disabled = !(state.hasAccess || state.img);
+      } else {
+        document.getElementById("signalBtn").disabled = !state.hasAccess;
+      }
     }
 
     function renderUI(){
@@ -215,11 +233,12 @@
       sel.onchange = ()=>{state.asset=sel.value;renderUI();checkAccess();};
 
       const panel = document.getElementById("tabPanel");
-      if(state.tab==="screenshot"){
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · СКРІНШОТ (M1/M2/M3/M5/M15)</div><h3>Встав фото/скріншот (Ctrl+V)</h3><div class="muted">AI зчитає пару, таймфрейм свічок (наприклад M5), експірацію та напрямок.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
+      if(state.tab==="screenshot" || (state.tab==="terminal" && state.img)){
+        const modeLabel = state.tab==="terminal" ? "LIVE-ТЕРМІНАЛ · АВТО-ГРАФІК" : "СКРІНШОТ (CTRL+V)";
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${esc(g.label)} · ${modeLabel}</div><h3>Встав або онови скріншот графіка (Ctrl+V)</h3><div class="muted">AI сам визначить свічки (M1–M15), пару, експірацію в хвилинах і напрямок.</div>${state.img?`<img src="${state.img}">`:""}</div>`;
         document.getElementById("dz").onclick = ()=>document.getElementById("hiddenFileInput").click();
       } else if(!state.hasAccess){
-        panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${esc(state.asset)}</h3><div class="muted">${esc(state.reason)}</div></div>`;
+        panel.innerHTML = `<div class="ind-box"><div class="ind-badge" style="background:rgba(239,68,68,.25);color:#fecaca;">НЕМАЄ ДОСТУПУ</div><h3>${esc(state.asset)}</h3><div class="muted">${esc(state.reason)}</div><div class="muted" style="margin-top:8px;">Встав скріншот (Ctrl+V) — Live-термінал проаналізує свічки та час сам.</div></div>`;
       } else {
         panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${esc(state.reason)}</div><h3>${esc(state.asset)} · ${esc(state.ind.timeframe)} (${state.ind.mins} хв)</h3><div class="muted">Ціна: <b>${state.ind.last}</b> · SMA14: <b>${state.ind.sma}</b> · RSI14: <b>${state.ind.rsi}</b> · <b>${state.ind.conf}%</b></div></div>`;
       }
@@ -239,7 +258,7 @@
         setConn("","Перевірка "+sym+"...");
         try{
           const iv = mins<=1?"1m":mins<=3?"3m":mins<=5?"5m":"15m";
-          const note = mins===2?" (Binance 3m як наближення до M2)":"";
+          const note = (mins===2||mins===4)?` (Binance ${iv} як наближення до M${mins})`:"";
           const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${iv}&limit=30`);
           const rows = await r.json();
           const ind = calcInd(rows.map(x=>Number(x[4])), mins);
@@ -266,9 +285,9 @@
       const base64 = dataUrl.split(",")[1];
       const mime = dataUrl.match(/data:(.*?);base64/)?.[1] || "image/png";
       const prompt = `Проаналізуй скріншот торгового графіка.
-1) Знайди таймфрейм свічок (наприклад M1, M2, M3, M5, M15 — зверни увагу на підпис біля синьої лінії або таймера закриття свічки).
-2) Оцінюй імпульс та розмір свічок САМЕ з урахуванням того, за скільки хвилин закривається одна свіча (M5 важить сильніше за шум M1/M2).
-3) ${manualMins?`Користувач задав експірацію: ${manualMins} хв.`:`Підбери експірацію в хвилинах (1,2,3,5,15) під таймфрейм свічок.`}
+1) Визнач таймфрейм свічок (M1, M2, M3, M4, M5 або M15 — подивись біля лінії/таймера закриття свічки).
+2) Оціни розмір та імпульс свічок з урахуванням того, скільки хвилин формується одна свіча.
+3) ${manualMins?`Користувач зафіксував експірацію: ${manualMins} хв.`:`Сам обери оптимальну експірацію в хвилинах (1, 3, 5 або 15) під цей графік та свічки.`}
 Поверни ТІЛЬКИ JSON: {"pair":"${fallbackPair}","timeframe":"M5","minutes":5,"direction":"ВГОРУ або ВНИЗ або ОЧІКУВАТИ","confidence":75,"reason":"коротко"}`;
       const models = ["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-flash-latest"];
       let lastErr = "Помилка Gemini";
@@ -286,8 +305,9 @@
           const reason = String(p.reason || txt || "Аналіз скріншота").trim();
           const rawDir = p.direction ?? p.signal ?? p.verdict ?? p.action ?? p.trend ?? "";
           const dir = normalizeDirection(rawDir, reason);
-          const mins = manualMins || Math.max(1, Math.min(30, parseInt(p.minutes, 10) || 5));
-          const timeframe = normalizeTimeframe(p.timeframe, mins);
+          const timeframe = normalizeTimeframe(p.timeframe, manualMins || 5);
+          const parsedMins = parseInt(p.minutes, 10);
+          const mins = manualMins || (Number.isFinite(parsedMins) ? Math.max(1, Math.min(30, parsedMins)) : tfToMinutes(timeframe));
           const conf = Math.max(35, Math.min(96, parseInt(p.confidence, 10) || 72));
           const pair = String(p.pair || fallbackPair || "Актив").trim() || "Актив";
           return {pair, timeframe, minutes: mins, direction: dir, confidence: conf, reason, model: m};
@@ -307,7 +327,7 @@
       const confidence = Number.isFinite(Number(d?.confidence)) ? Number(d.confidence) : 0;
       const note = String(d?.note || "Дані аналізу відсутні.");
       const source = String(d?.source || "Signal Terminal");
-      document.getElementById("modalBody").innerHTML = `<div class="verdict ${cls}">${arw} ${esc(dir)}</div><div class="meta-grid"><div class="meta-box"><div class="meta-label">Пара</div><div class="meta-val">${esc(pair)}</div></div><div class="meta-box"><div class="meta-label">Свічки / Час</div><div class="meta-val">${esc(timeframe)} · ${esc(mins)} хв</div></div><div class="meta-box"><div class="meta-label">Впевненість</div><div class="meta-val">${esc(confidence)}%</div></div><div class="meta-box"><div class="meta-label">Режим</div><div class="meta-val">${esc(state.tab==="screenshot"?"Скріншот":"Біржа")}</div></div></div><div class="list-card">${esc(note)}\n${esc(source)}</div>`;
+      document.getElementById("modalBody").innerHTML = `<div class="verdict ${cls}">${arw} ${esc(dir)}</div><div class="meta-grid"><div class="meta-box"><div class="meta-label">Пара</div><div class="meta-val">${esc(pair)}</div></div><div class="meta-box"><div class="meta-label">Свічки / Час</div><div class="meta-val">${esc(timeframe)} · ${esc(mins)} хв</div></div><div class="meta-box"><div class="meta-label">Впевненість</div><div class="meta-val">${esc(confidence)}%</div></div><div class="meta-box"><div class="meta-label">Режим</div><div class="meta-val">${esc(d?.mode || state.tab)}</div></div></div><div class="list-card">${esc(note)}\n${esc(source)}</div>`;
       document.getElementById("signalModal").classList.add("open");
     }
 
@@ -334,20 +354,29 @@
       const g=GROUPS[state.cat] || GROUPS.crypto, expV=document.getElementById("expSelect").value, manualMins=expV==="auto"?null:minsFromExp(expV);
       try{
         let payload;
-        if(state.tab==="screenshot"||g.provider==="otc"){
+        if(shouldUseVision()){
           const ai=await callGeminiVision(state.img,state.asset,manualMins);
           state.asset=ai.pair;
-          payload={pair:ai.pair,timeframe:ai.timeframe,direction:ai.direction,minutes:ai.minutes,confidence:ai.confidence,note:ai.reason,source:`Скріншот · ${ai.model}`};
-        } else {
+          const assetSel=document.getElementById("assetSelectView");
+          if([...assetSel.options].some(o=>o.value===ai.pair)) assetSel.value=ai.pair;
+          if(!manualMins){
+            const expSel=document.getElementById("expSelect");
+            const candidate=`${ai.minutes}m`;
+            if([...expSel.options].some(o=>o.value===candidate)) expSel.value=candidate;
+          }
+          payload={pair:ai.pair,timeframe:ai.timeframe,direction:ai.direction,minutes:ai.minutes,confidence:ai.confidence,mode:state.tab==="terminal"?"Live-термінал":"Скріншот",note:ai.reason,source:`Авто-скан · ${ai.model}`};
+        } else if(state.hasAccess && state.ind){
           const i=state.ind;
-          payload={pair:state.asset,timeframe:i.timeframe,direction:i.dir,minutes:i.mins,confidence:i.conf,note:`Ціна ${i.last} · SMA14 ${i.sma} · RSI14 ${i.rsi}`,source:state.reason};
+          payload={pair:state.asset,timeframe:i.timeframe,direction:i.dir,minutes:i.mins,confidence:i.conf,mode:state.tab==="indicators"?"Індикатори":"Біржа",note:`Ціна ${i.last} · SMA14 ${i.sma} · RSI14 ${i.rsi}`,source:state.reason};
+        } else {
+          throw new Error("Немає доступу до графіка і не завантажено скріншот.");
         }
         openModal(payload);
         state.history.unshift(`${new Date().toLocaleTimeString()} · ${payload.pair} · ${payload.timeframe} · ${payload.direction} · ${payload.minutes} хв · ${payload.confidence}%`);
         document.getElementById("historyBox").innerHTML=state.history.map(x=>`<div class="list-card">${esc(x)}</div>`).join("");
-      }catch(e){openModal({pair:state.asset,timeframe:normalizeTimeframe("",manualMins||5),direction:"ОЧІКУВАТИ",minutes:manualMins||5,confidence:0,note:e.message,source:"Помилка"});}
+      }catch(e){openModal({pair:state.asset,timeframe:normalizeTimeframe("",manualMins||5),direction:"ОЧІКУВАТИ",minutes:manualMins||5,confidence:0,mode:state.tab,note:e.message,source:"Помилка"});}
     };
-    function loadFile(f){const r=new FileReader();r.onload=()=>{state.img=r.result;state.tab="screenshot";syncTabs();renderUI();};r.readAsDataURL(f);}
+    function loadFile(f){const r=new FileReader();r.onload=()=>{state.img=r.result;if(state.tab!=="terminal")state.tab="screenshot";syncTabs();renderUI();};r.readAsDataURL(f);}
     document.addEventListener("paste",e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/"));if(it)loadFile(it.getAsFile());});
     document.getElementById("hiddenFileInput").onchange=e=>{if(e.target.files?.[0])loadFile(e.target.files[0]);};
 
