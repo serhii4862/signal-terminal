@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signal Terminal · v5.2</title>
+  <title>Signal Terminal · v5.3</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -42,8 +42,8 @@
       padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); font-size: 13px;
     }
     .status-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
-    .dot.err { background: var(--bad); } .dot.warn { background: var(--warn); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); display: inline-block; }
+    .dot.ok { background: var(--ok); } .dot.err { background: var(--bad); } .dot.warn { background: var(--warn); }
     .btn-mini {
       background: var(--panel-2); color: #fff; border: 1px solid var(--border);
       border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
@@ -131,8 +131,8 @@
 
       <div class="status-bar">
         <div class="status-left">
-          <span class="dot" id="connDot"></span>
-          <span id="connText">Готово</span>
+          <span class="dot warn" id="connDot"></span>
+          <span id="connText">Перевірка з'єднання...</span>
         </div>
         <button class="btn-mini" id="retryBtn">Повторити зв'язок</button>
       </div>
@@ -164,7 +164,7 @@
           </div>
           <button class="btn-primary" id="prepareBtn">Підготувати</button>
           <button class="btn-secondary" id="signalBtn" disabled>Отримати сигнал</button>
-          <div class="result" id="signalResult">Для OTC встав скріншот (Ctrl+V). Для звичайних ринків обери актив і натисни «Підготувати».</div>
+          <div class="result" id="signalResult">Для OTC достатньо скріншота. Для бірж потрібне реальне з'єднання.</div>
         </section>
       </div>
 
@@ -176,11 +176,11 @@
       <section class="card" id="pageProfile" style="display:none;">
         <h3 style="margin:0 0 10px;">Профіль та ключі</h3>
         <div class="field">
-          <label>Ключ Gemini API</label>
+          <label>Ключ Gemini API (для скану скріншотів/AI-сканера)</label>
           <input type="text" id="geminiKeyInput" placeholder="Вставте Gemini API Key" />
         </div>
         <div class="field">
-          <label>Ключ Twelve Data</label>
+          <label>Ключ Twelve Data (Валюти / Сировини / Акції)</label>
           <input type="text" id="tdKeyInput" placeholder="Вставте API Key з twelvedata.com" />
         </div>
         <button class="btn-primary" id="saveKeysBtn">Зберегти ключі і оновити</button>
@@ -208,7 +208,7 @@
     const connDot = document.getElementById("connDot");
     const connText = document.getElementById("connText");
     function setConn(type, msg) {
-      connDot.className = "dot" + (type === "err" ? " err" : type === "warn" ? " warn" : "");
+      connDot.className = "dot " + (type === "ok" ? "ok" : type === "err" ? "err" : "warn");
       connText.textContent = msg;
     }
     window.addEventListener("error", e => setConn("err", "JS: " + (e.message || "помилка")));
@@ -226,23 +226,13 @@
       "GBP/NZD", "NZD/USD", "EUR/NZD", "UAH/USD", "LBP/USD", "BHD/CNY",
       "CHF/NOK", "MAD/USD", "USD/ARS", "CAD/CHF", "OMR/CNY", "CAD/CNY"
     ];
-
-    const CRYPTO_ITEMS = [
-      "Chainlink", "Bitcoin", "BTC/JPY", "BTC/GBP",
-      "BCH/JPY", "BCH/GBP", "BCH/EUR", "DASH"
-    ];
-
-    const COMMODITIES_ITEMS = [
-      "Gold (XAU/USD)", "Silver (XAG/USD)", "WTI Crude Oil",
-      "Brent Crude Oil", "Natural Gas"
-    ];
-
+    const CRYPTO_ITEMS = ["Chainlink", "Bitcoin", "BTC/JPY", "BTC/GBP", "BCH/JPY", "BCH/GBP", "BCH/EUR", "DASH"];
+    const COMMODITIES_ITEMS = ["Gold (XAU/USD)", "Silver (XAG/USD)", "WTI Crude Oil", "Brent Crude Oil", "Natural Gas"];
     const STOCKS_ITEMS = [
       "ExxonMobil", "NMODL", "Cisco", "Costco", "Netflix", "KIT",
       "GROU", "NC", "Alibaba", "Tesla", "Pfizer Inc", "Microsoft",
       "McDonald's", "Meta", "Boeing Company", "American Express", "Apple"
     ];
-
     const FOREX_OTC_ITEMS = [
       "Авто зі скріншота", "GBP/AUD OTC", "LBP/USD OTC", "BHD/CNY OTC",
       "USD/MXN OTC", "GBP/USD OTC", "UAH/USD OTC", "NZD/JPY OTC",
@@ -253,19 +243,13 @@
       "EUR/HUF OTC", "GBP/NZD OTC", "NZD/USD OTC", "EUR/USD OTC",
       "EUR/NZD OTC", "EUR/JPY OTC", "EUR/GBP OTC", "CAD/CNY OTC"
     ];
-
     const CRYPTO_OTC_ITEMS = [
       "Авто зі скріншота", "Bitcoin OTC", "Dogecoin OTC", "Polkadot OTC",
       "Ethereum OTC", "Litecoin OTC", "Polygon OTC", "Avalanche OTC",
       "Cardano OTC", "Bitcoin ETF OTC", "Solana OTC", "BNB OTC",
       "Toncoin OTC", "Tron OTC"
     ];
-
-    const COMMODITIES_OTC_ITEMS = [
-      "Авто зі скріншота", "Gold OTC", "Silver OTC",
-      "Brent OTC", "WTI OTC", "Natural Gas OTC"
-    ];
-
+    const COMMODITIES_OTC_ITEMS = ["Авто зі скріншота", "Gold OTC", "Silver OTC", "Brent OTC", "WTI OTC", "Natural Gas OTC"];
     const STOCKS_OTC_ITEMS = [
       "Авто зі скріншота", "Apple OTC", "Meta OTC", "McDonald's OTC",
       "Microsoft OTC", "Pfizer Inc OTC", "ExxonMobil OTC", "Alibaba OTC",
@@ -275,19 +259,26 @@
     ];
 
     const GROUPS = {
-      forex: { row: "market", label: "Валюти", payout: "FX", isOtc: false, items: FOREX_ITEMS },
-      crypto: { row: "market", label: "Криптовалюти", payout: "Spot", isOtc: false, items: CRYPTO_ITEMS },
-      commodities: { row: "market", label: "Сировини", payout: "CMD", isOtc: false, items: COMMODITIES_ITEMS },
-      stocks: { row: "market", label: "Акції", payout: "EQ", isOtc: false, items: STOCKS_ITEMS },
-      forex_otc: { row: "otc", label: "Валюти OTC", payout: "92% OTC", isOtc: true, items: FOREX_OTC_ITEMS },
-      crypto_otc: { row: "otc", label: "Криптовалюти OTC", payout: "92% OTC", isOtc: true, items: CRYPTO_OTC_ITEMS },
-      commodities_otc: { row: "otc", label: "Сировини OTC", payout: "92% OTC", isOtc: true, items: COMMODITIES_OTC_ITEMS },
-      stocks_otc: { row: "otc", label: "Акції OTC", payout: "92% OTC", isOtc: true, items: STOCKS_OTC_ITEMS }
+      forex: { row: "market", label: "Валюти", payout: "FX", provider: "twelvedata", items: FOREX_ITEMS },
+      crypto: { row: "market", label: "Криптовалюти", payout: "Spot", provider: "binance", items: CRYPTO_ITEMS },
+      commodities: { row: "market", label: "Сировини", payout: "CMD", provider: "twelvedata", items: COMMODITIES_ITEMS },
+      stocks: { row: "market", label: "Акції", payout: "EQ", provider: "twelvedata", items: STOCKS_ITEMS },
+      forex_otc: { row: "otc", label: "Валюти OTC", payout: "92% OTC", provider: "otc", items: FOREX_OTC_ITEMS },
+      crypto_otc: { row: "otc", label: "Криптовалюти OTC", payout: "92% OTC", provider: "otc", items: CRYPTO_OTC_ITEMS },
+      commodities_otc: { row: "otc", label: "Сировини OTC", payout: "92% OTC", provider: "otc", items: COMMODITIES_OTC_ITEMS },
+      stocks_otc: { row: "otc", label: "Акції OTC", payout: "92% OTC", provider: "otc", items: STOCKS_OTC_ITEMS }
+    };
+
+    const BINANCE_SYMBOLS = {
+      "Chainlink": "LINKUSDT", "Bitcoin": "BTCUSDT", "BTC/JPY": "BTCJPY",
+      "BTC/GBP": "BTCGBP", "BCH/JPY": "BCHUSDT", "BCH/GBP": "BCHUSDT",
+      "BCH/EUR": "BCHEUR", "DASH": "DASHUSDT"
     };
 
     const state = {
       cat: "forex_otc", asset: FOREX_OTC_ITEMS[0], tab: "screenshot",
-      prepared: false, geminiKey: loadKey("GEMINI_API_KEY"), tdKey: loadKey("TD_API_KEY"),
+      prepared: false, connected: false, providerLabel: "OTC",
+      geminiKey: loadKey("GEMINI_API_KEY"), tdKey: loadKey("TD_API_KEY"),
       img: null, history: []
     };
 
@@ -298,6 +289,79 @@
 
     function escAttr(s) {
       return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    async function checkConnection() {
+      const g = GROUPS[state.cat] || GROUPS.forex_otc;
+      state.connected = false;
+
+      if (g.provider === "otc") {
+        state.providerLabel = "OTC (скріншот)";
+        setConn("warn", "OTC · Без біржового API (працює по скріншоту)");
+        updateSignalBtnState();
+        renderTab();
+        return;
+      }
+
+      if (g.provider === "binance") {
+        state.providerLabel = "Binance";
+        setConn("warn", "Перевірка з'єднання з Binance...");
+        const sym = BINANCE_SYMBOLS[state.asset] || "BTCUSDT";
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          state.connected = true;
+          setConn("ok", `Підключено до Binance (${sym})`);
+        } catch (e) {
+          state.connected = false;
+          setConn("err", `Немає з'єднання з Binance (${e.name === "AbortError" ? "таймаут" : e.message})`);
+        }
+        updateSignalBtnState();
+        renderTab();
+        return;
+      }
+
+      state.providerLabel = "Twelve Data";
+      if (!state.tdKey) {
+        state.connected = false;
+        setConn("err", `Немає з'єднання з Twelve Data (не вказано ключ у Профілі)`);
+        updateSignalBtnState();
+        renderTab();
+        return;
+      }
+
+      setConn("warn", "Перевірка з'єднання з Twelve Data...");
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
+        const sym = encodeURIComponent(state.asset.replace(" (XAU/USD)", "/USD").replace(" (XAG/USD)", "/USD"));
+        const res = await fetch(`https://api.twelvedata.com/price?symbol=${sym}&apikey=${encodeURIComponent(state.tdKey)}`, { signal: ctrl.signal });
+        clearTimeout(timer);
+        const data = await res.json();
+        if (!res.ok || data?.status === "error" || !data?.price) {
+          throw new Error(data?.message || `HTTP ${res.status}`);
+        }
+        state.connected = true;
+        setConn("ok", `Підключено до Twelve Data (${state.asset})`);
+      } catch (e) {
+        state.connected = false;
+        setConn("err", `Немає з'єднання з Twelve Data (${e.name === "AbortError" ? "таймаут" : e.message})`);
+      }
+      updateSignalBtnState();
+      renderTab();
+    }
+
+    function updateSignalBtnState() {
+      const g = GROUPS[state.cat] || GROUPS.forex_otc;
+      const btn = document.getElementById("signalBtn");
+      if (state.tab === "screenshot" || g.provider === "otc") {
+        btn.disabled = !state.img;
+      } else {
+        btn.disabled = !state.connected;
+      }
     }
 
     function renderCatsAndPairs() {
@@ -314,9 +378,10 @@
         b.textContent = g.label;
         b.onclick = () => {
           state.cat = k; state.asset = g.items[0]; state.prepared = false;
-          if (g.isOtc) state.tab = "screenshot";
+          if (g.provider === "otc") state.tab = "screenshot";
           document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === state.tab));
-          renderCatsAndPairs(); renderTab();
+          renderCatsAndPairs();
+          checkConnection();
         };
         (g.row === "otc" ? rowOtc : rowMarket).appendChild(b);
       });
@@ -326,20 +391,26 @@
         `<button class="pair-card ${state.asset === name ? "active" : ""}" data-a="${escAttr(name)}"><div class="pair-tag"><span>${g.label}</span><span>${g.payout}</span></div><div class="pair-title">${escAttr(name)}</div></button>`
       ).join("");
       pairsGrid.querySelectorAll(".pair-card").forEach(el => {
-        el.onclick = () => { state.asset = el.dataset.a; state.prepared = false; renderCatsAndPairs(); renderTab(); };
+        el.onclick = () => { state.asset = el.dataset.a; state.prepared = false; renderCatsAndPairs(); checkConnection(); };
       });
       assetSelect.innerHTML = g.items.map(n => `<option value="${escAttr(n)}" ${n === state.asset ? "selected" : ""}>${escAttr(n)}</option>`).join("");
-      assetSelect.onchange = () => { state.asset = assetSelect.value; renderCatsAndPairs(); renderTab(); };
+      assetSelect.onchange = () => { state.asset = assetSelect.value; renderCatsAndPairs(); checkConnection(); };
     }
 
     function renderTab() {
       const panel = document.getElementById("tabPanel");
       const g = GROUPS[state.cat] || GROUPS.forex_otc;
+      const connBadge = g.provider === "otc"
+        ? "OTC · Не залежить від біржі"
+        : (state.connected ? `${state.providerLabel}: З'ЄДНАНО` : `${state.providerLabel}: НЕМАЄ З'ЄДНАННЯ`);
+
       if (state.tab === "screenshot") {
-        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${g.label} · CTRL + V</div><h3>Сканер фото/скріншота (${escAttr(state.asset)})</h3><div class="muted">Підходить для будь-якого OTC: валюти, крипта, сировини, акції</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
+        panel.innerHTML = `<div class="drop-zone" id="dz"><div class="ind-badge">${g.label} · ${connBadge}</div><h3>Сканер фото/скріншота (${escAttr(state.asset)})</h3><div class="muted">Ctrl+V або клік для файлу. Працює для будь-якого OTC без біржового API.</div>${state.img ? `<img src="${state.img}">` : ""}</div>`;
         document.getElementById("dz").onclick = () => document.getElementById("hiddenFileInput").click();
+      } else if (state.tab === "scanner") {
+        panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${connBadge}</div><div><b>AI-сканер · ${escAttr(state.asset)}</b></div><div class="muted" style="margin-top:6px;">${g.provider === "otc" || state.img ? "Готовий до аналізу фото/скріншота." : (state.connected ? "Біржове з'єднання активне." : "Немає підключення до реальної біржі — перейди на «Скріншот» або перевір ключ у Профілі.")}</div></div>`;
       } else {
-        panel.innerHTML = `<div class="ind-box"><b>${g.label} · ${escAttr(state.asset)}</b> · Режим: ${state.tab}</div>`;
+        panel.innerHTML = `<div class="ind-box"><div class="ind-badge">${connBadge}</div><div><b>${g.label} · ${escAttr(state.asset)}</b> · Режим: ${state.tab}</div><div class="muted" style="margin-top:6px;">${g.provider === "otc" ? "Для OTC живі індикатори недоступні, використовуй скріншот." : (state.connected ? "Дані з біржі доступні." : "З'єднання відсутнє.")}</div></div>`;
       }
     }
 
@@ -347,7 +418,9 @@
       btn.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        state.tab = btn.dataset.tab; renderTab();
+        state.tab = btn.dataset.tab;
+        updateSignalBtnState();
+        renderTab();
       };
     });
 
@@ -368,27 +441,31 @@
       saveKey("GEMINI_API_KEY", state.geminiKey);
       saveKey("TD_API_KEY", state.tdKey);
       document.getElementById("saveKeysStatusText").textContent = `Збережено · Gemini: ${state.geminiKey.length} · Twelve Data: ${state.tdKey.length}`;
-      setConn("ok", "Ключі збережено");
+      checkConnection();
     };
 
     document.getElementById("fullscreenBtn").onclick = async () => {
       try { if (tg?.requestFullscreen) await tg.requestFullscreen(); else tg?.expand?.(); } catch (_) {}
     };
 
-    document.getElementById("retryBtn").onclick = () => { renderCatsAndPairs(); renderTab(); setConn("ok", "Інтерфейс оновлено"); };
+    document.getElementById("retryBtn").onclick = () => checkConnection();
 
-    document.getElementById("prepareBtn").onclick = () => {
+    document.getElementById("prepareBtn").onclick = async () => {
       state.prepared = true;
+      await checkConnection();
       const g = GROUPS[state.cat] || GROUPS.forex_otc;
-      document.getElementById("signalBtn").disabled = g.isOtc ? !state.img : false;
-      document.getElementById("signalResult").textContent = `Підготовлено: ${g.label} · ${state.asset}`;
+      document.getElementById("signalResult").textContent =
+        g.provider === "otc"
+          ? `OTC готово: ${state.asset}. ${state.img ? "Скріншот завантажено." : "Встав скріншот (Ctrl+V)."}`
+          : (state.connected ? `Підключено до ${state.providerLabel}: ${state.asset}.` : `Немає з'єднання з ${state.providerLabel} для ${state.asset}.`);
     };
 
     document.getElementById("signalBtn").onclick = async () => {
       const g = GROUPS[state.cat] || GROUPS.forex_otc;
       const time = new Date().toLocaleTimeString();
       const label = `${g.label} · ${state.asset}`;
-      let details = `СИГНАЛ (${time})`;
+      let details = state.connected ? `LIVE-ПЕРЕВІРКА (${state.providerLabel}, ${time})` : `СКРІНШОТ-АНАЛІЗ (${time})`;
+
       if (state.img && state.geminiKey) {
         const base64 = state.img.split(",")[1];
         const mime = state.img.match(/data:(.*?);base64/)?.[1] || "image/png";
@@ -398,7 +475,10 @@
         });
         const json = await res.json();
         details = json?.candidates?.[0]?.content?.parts?.[0]?.text || json?.error?.message || details;
+      } else if (state.img && !state.geminiKey) {
+        details = `Скріншот завантажено (${label}), але Gemini API ключ не задано у Профілі — тому без AI-розбору.`;
       }
+
       state.history.unshift(`${time} · ${label}`);
       document.getElementById("historyBox").innerHTML = state.history.map(x => `<div class="list-card">${escAttr(x)}</div>`).join("");
       document.getElementById("modalBody").innerHTML = `<div><b>${escAttr(label)}</b></div><div class="list-card">${escAttr(details)}</div>`;
@@ -411,8 +491,8 @@
       const r = new FileReader();
       r.onload = () => {
         state.img = r.result; state.tab = "screenshot"; state.prepared = true;
-        document.getElementById("signalBtn").disabled = false;
-        setConn("ok", "Скріншот готовий"); renderTab();
+        updateSignalBtnState();
+        renderTab();
       };
       r.readAsDataURL(file);
     }
@@ -422,7 +502,8 @@
     });
     document.getElementById("hiddenFileInput").onchange = e => { if (e.target.files?.[0]) loadImg(e.target.files[0]); };
 
-    try { renderCatsAndPairs(); renderTab(); } catch (e) { setConn("err", "Render: " + e.message); }
+    renderCatsAndPairs();
+    checkConnection();
   </script>
 </body>
 </html>
